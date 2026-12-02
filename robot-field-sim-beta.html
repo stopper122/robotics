@@ -3441,6 +3441,24 @@ const V5_PAD = { src: "V5 controller", axes: { A: 1, B: 0, C: 2, D: 5 }, btn: { 
   hat: { axis: 9, EUp: [-1, 0.71, 1], EDown: [-0.43, -0.14, 0.14] } };
 const isV5Pad = gp => /2888/.test(gp.id) && /0?503|V5/i.test(gp.id);
 const padProfile = gp => isV5Pad(gp) ? V5_PAD : { src: "gamepad", axes: { A: 1, B: 0, C: 2, D: 3 }, btn: PAD_BTN };
+// Not every V5 controller puts the right stick's up/down on the same axis (it depends on the
+// controller's firmware and on how Chrome/Edge reads it: axis 5 on Jason's test pad, axis 3 on a
+// "standard" mapped pad, others possible). So the sim watches every axis: it remembers where each
+// one rests, and if the expected axis never moves but another free axis does, it uses that one.
+const PAD_SEEN = {};
+function padAxisD(gp, pf) {
+  const key = gp.index + "|" + gp.id;
+  const st = PAD_SEEN[key] || (PAD_SEEN[key] = { rest: [], moved: new Set() });
+  gp.axes.forEach((v, i) => {
+    if (st.rest[i] === undefined) st.rest[i] = v;
+    if (Math.abs(st.rest[i]) < 0.3 && Math.abs(v - st.rest[i]) > 0.5) st.moved.add(i);
+  });
+  const want = pf.axes.D;
+  if (st.moved.has(want)) return want;
+  const used = [pf.axes.A, pf.axes.B, pf.axes.C, pf.hat ? pf.hat.axis : -1];
+  for (const i of [5, 3, 4, 6, 7, 8, 2]) if (st.moved.has(i) && !used.includes(i)) return i;
+  return want;
+}
 const PAD_BTN = { EUp: 3, EDown: 0, FUp: 2, FDown: 1, LUp: 4, LDown: 6, RUp: 5, RDown: 7 };   // standard gamepad button numbers (Y A X B LB LT RB RT)
 
 function readCtrl() {
@@ -3458,7 +3476,7 @@ function readCtrl() {
   for (const gp of pads) {
     const ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.08 ? 0 : v * 100; };
     const pf = padProfile(gp);
-    take("A", -ax(pf.axes.A), pf.src); take("B", ax(pf.axes.B), pf.src); take("C", ax(pf.axes.C), pf.src); take("D", -ax(pf.axes.D), pf.src);
+    take("A", -ax(pf.axes.A), pf.src); take("B", ax(pf.axes.B), pf.src); take("C", ax(pf.axes.C), pf.src); take("D", -ax(padAxisD(gp, pf)), pf.src);
     const hv = pf.hat ? gp.axes[pf.hat.axis] : undefined;
     for (const k of BTN_KEYS) {
       const onBtn = [].concat(pf.btn[k]).some(i => { const b = gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); });
