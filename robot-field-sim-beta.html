@@ -3476,7 +3476,10 @@ function readCtrl() {
   for (const gp of pads) {
     const ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.08 ? 0 : v * 100; };
     const pf = padProfile(gp);
-    take("A", -ax(pf.axes.A), pf.src); take("B", ax(pf.axes.B), pf.src); take("C", ax(pf.axes.C), pf.src); take("D", -ax(padAxisD(gp, pf)), pf.src);
+    // The other kind of V5 (up/down not on axis 5) also sends left/right backwards, so flip B and C for it.
+    // VEX's rule: B and C are + to the right.
+    const dAxis = padAxisD(gp, pf), lr = isV5Pad(gp) && dAxis !== pf.axes.D ? -1 : 1;
+    take("A", -ax(pf.axes.A), pf.src); take("B", lr * ax(pf.axes.B), pf.src); take("C", lr * ax(pf.axes.C), pf.src); take("D", -ax(dAxis), pf.src);
     const hv = pf.hat ? gp.axes[pf.hat.axis] : undefined;
     for (const k of BTN_KEYS) {
       const onBtn = [].concat(pf.btn[k]).some(i => { const b = gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); });
