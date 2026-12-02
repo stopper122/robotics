@@ -3428,8 +3428,9 @@ const CTRL = { axes: zeroAxes(), btn: zeroBtns(), source: "" };
 const SCREEN = { axes: zeroAxes(), btn: zeroBtns() };
 const SER = { axes: zeroAxes(), btn: zeroBtns(), t: 0, ports: [], lines: 0, opened: 0, kind: "Brain" };
 const KEYS = new Set();
-const KEYMAP = { KeyW: ["A", 100], KeyS: ["A", -100], KeyA: ["B", -100], KeyD: ["B", 100],
-  ArrowUp: ["D", 100], ArrowDown: ["D", -100], ArrowLeft: ["C", -100], ArrowRight: ["C", 100] };
+// Left and right (axes B and C): Jason's rule (2026-12-02) is left = +100, right = -100, like his real robots.
+const KEYMAP = { KeyW: ["A", 100], KeyS: ["A", -100], KeyA: ["B", 100], KeyD: ["B", -100],
+  ArrowUp: ["D", 100], ArrowDown: ["D", -100], ArrowLeft: ["C", 100], ArrowRight: ["C", -100] };
 const KEYBTN = { Digit1: "EUp", Digit2: "EDown", Digit3: "FUp", Digit4: "FDown", Digit5: "LUp", Digit6: "LDown", Digit7: "RUp", Digit8: "RDown" };
 // A VEX V5 controller (turned off, plugged in with USB) is a game controller too, with its own numbers.
 // From Jason's test (Chrome, Windows): left stick = axes 0 (right +) and 1 (down +), right stick = axes 2 and 5;
@@ -3476,7 +3477,7 @@ function readCtrl() {
   for (const gp of pads) {
     const ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.08 ? 0 : v * 100; };
     const pf = padProfile(gp);
-    take("A", -ax(pf.axes.A), pf.src); take("B", ax(pf.axes.B), pf.src); take("C", ax(pf.axes.C), pf.src); take("D", -ax(padAxisD(gp, pf)), pf.src);
+    take("A", -ax(pf.axes.A), pf.src); take("B", -ax(pf.axes.B), pf.src); take("C", -ax(pf.axes.C), pf.src); take("D", -ax(padAxisD(gp, pf)), pf.src);
     const hv = pf.hat ? gp.axes[pf.hat.axis] : undefined;
     for (const k of BTN_KEYS) {
       const onBtn = [].concat(pf.btn[k]).some(i => { const b = gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); });
@@ -3513,7 +3514,7 @@ function applyActions() {
     if (cd.drive === "tank") { L = a.A; R = a.D; }
     else {
       const [fwd, turn] = cd.drive === "left_arcade" ? [a.A, a.B] : cd.drive === "right_arcade" ? [a.D, a.C] : [a.A, a.C];
-      L = fwd + turn; R = fwd - turn;
+      L = fwd - turn; R = fwd + turn;   // turn is + for left
     }
     const dz = v => Math.abs(v) < 5 ? 0 : Math.max(-100, Math.min(100, v));
     L = dz(L); R = dz(R);
@@ -3624,7 +3625,9 @@ function parseBrainLine(line) {
   SER.lines++;
   const m = LINE_RE.exec(line);
   if (!m) return false;
-  SER.axes = { A: +m[1], B: +m[2], C: +m[3], D: +m[4] };
+  // A Brain sends the real controller's numbers, so keep them. An Arduino sends right = +, so flip B and C (left = +).
+  const lr = SER.kind === "Arduino" ? -1 : 1;
+  SER.axes = { A: +m[1], B: lr * m[2] || 0, C: lr * m[3] || 0, D: +m[4] };
   BTN_KEYS.forEach((k, i) => SER.btn[k] = m[5][i] === "1");
   SER.t = performance.now();
   return true;
@@ -3682,7 +3685,7 @@ const IQ2_HELLO = [[0xC9, 0x36, 0xB8, 0x47, 0x21], [0xC9, 0x36, 0xB8, 0x47, 0xA4
 const IQ2_BITS = { EUp: 0x08, EDown: 0x02, FUp: 0x04, FDown: 0x01, LUp: 0x20, LDown: 0x10, RUp: 0x80, RDown: 0x40 };
 function iqStick(v) { const x = Math.round((v - 127) / 127 * 100); return Math.abs(x) < 6 ? 0 : Math.max(-100, Math.min(100, x)); }
 function parseIqState(d) {
-  SER.axes = { A: iqStick(d[3]), B: iqStick(d[2]), C: iqStick(d[0]), D: iqStick(d[1]) };
+  SER.axes = { A: iqStick(d[3]), B: -iqStick(d[2]) || 0, C: -iqStick(d[0]) || 0, D: iqStick(d[1]) };   // left = +
   const btn = {}; for (const k of BTN_KEYS) btn[k] = !!(d[8] & IQ2_BITS[k]);
   SER.btn = btn; SER.t = performance.now(); SER.lines++;
 }
@@ -3795,7 +3798,7 @@ function buildPad() {
       const r = el.getBoundingClientRect(), rad = r.width / 2;
       let dx = (e.clientX - r.left - rad) / (rad * 0.7), dy = (e.clientY - r.top - rad) / (rad * 0.7);
       const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
-      SCREEN.axes[ax] = Math.round(dx * 100); SCREEN.axes[ay] = Math.round(-dy * 100);
+      SCREEN.axes[ax] = Math.round(-dx * 100); SCREEN.axes[ay] = Math.round(-dy * 100);
     };
     el.addEventListener("pointerdown", e => { e.preventDefault(); el.setPointerCapture(e.pointerId); el.dataset.drag = "1"; move(e); });
     el.addEventListener("pointermove", e => { if (el.dataset.drag) move(e); });
@@ -3816,7 +3819,7 @@ function padLoop() {
   if (padBox.hidden) return;
   if (!RUN) readCtrl();
   const knob = (stick, x, y) => { const el = padBox.querySelector(`[data-stick="${stick}"] .knob`); if (el) el.style.transform = `translate(${x * 0.3}px, ${-y * 0.3}px)`; };
-  knob("L", CTRL.axes.B, CTRL.axes.A); knob("R", CTRL.axes.C, CTRL.axes.D);
+  knob("L", -CTRL.axes.B, CTRL.axes.A); knob("R", -CTRL.axes.C, CTRL.axes.D);
   padBox.querySelectorAll("[data-btn]").forEach(el => el.classList.toggle("on", !!CTRL.btn[el.dataset.btn]));
   const ax = document.getElementById("padAxes");
   const html = ["A", "B", "C", "D"].map(a => `<div><span>${a}</span><b>${CTRL.axes[a]}</b></div>`).join("");

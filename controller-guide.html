@@ -143,7 +143,7 @@ footer{color:var(--muted);font-size:.92rem}
       <tr><td>Pull it all the way down</td><td class="n">-100</td></tr>
     </tbody>
   </table>
-  <p class="why">Axis B and axis C are left and right. Right is 100. Left is -100.</p>
+  <p class="why">Axis B and axis C are left and right. Left is 100. Right is -100.</p>
 </section>
 
 <!-- 2 -->
@@ -382,15 +382,15 @@ footer{color:var(--muted);font-size:.92rem}
   txt(320, 206, "Left stick: A = up/down, B = left/right", { "font-size": 12, fill: "var(--btn)", "font-weight": 500 });
   txt(320, 226, "Right stick: D = up/down, C = left/right", { "font-size": 12, fill: "var(--btn)", "font-weight": 500 });
 
-  const KEYMAP = { KeyW: ["A", 100], KeyS: ["A", -100], KeyA: ["B", -100], KeyD: ["B", 100], ArrowUp: ["D", 100], ArrowDown: ["D", -100], ArrowLeft: ["C", -100], ArrowRight: ["C", 100] };
+  const KEYMAP = { KeyW: ["A", 100], KeyS: ["A", -100], KeyA: ["B", 100], KeyD: ["B", -100], ArrowUp: ["D", 100], ArrowDown: ["D", -100], ArrowLeft: ["C", 100], ArrowRight: ["C", -100] };
   const KEYBTN = { Digit1: "EUp", Digit2: "EDown", Digit3: "FUp", Digit4: "FDown", Digit5: "LUp", Digit6: "LDown", Digit7: "RUp", Digit8: "RDown" };
   const down = new Set();
   function paint() {
     const ax = { A: 0, B: 0, C: 0, D: 0 };
     for (const c of down) if (KEYMAP[c]) ax[KEYMAP[c][0]] = KEYMAP[c][1];
     for (const k in BTN) BTN[k].setAttribute("fill", [...down].some(c => KEYBTN[c] === k) ? "var(--hot)" : "var(--btn)");
-    KNOB.L.setAttribute("transform", `translate(${ax.B * 0.22} ${-ax.A * 0.22})`);
-    KNOB.R.setAttribute("transform", `translate(${ax.C * 0.22} ${-ax.D * 0.22})`);
+    KNOB.L.setAttribute("transform", `translate(${-ax.B * 0.22} ${-ax.A * 0.22})`);
+    KNOB.R.setAttribute("transform", `translate(${-ax.C * 0.22} ${-ax.D * 0.22})`);
     for (const a of "ABCD") document.getElementById("r" + a).textContent = ax[a];
   }
   const typing = e => /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || "");
