@@ -37,10 +37,10 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .st{display:flex;gap:8px;align-items:baseline}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none;transform:translateY(1px)}
 .dot.ok{background:var(--good)} .dot.no{background:var(--bad)}
-.step{display:grid;gap:6px;background:var(--accent-soft);border:3px solid var(--accent);border-radius:14px;padding:14px}
+.step{display:grid;gap:6px;background:var(--accent-soft);border:3px solid var(--accent);border-radius:14px;padding:14px;position:sticky;top:8px;z-index:5}
 .step .now{font-family:var(--display);font-weight:800;font-size:1.5rem}
 .step .count{color:var(--muted);font-size:.9rem}
-.live{background:var(--code);color:var(--code-ink);font:13px/1.5 var(--mono);border-radius:10px;padding:10px 12px;min-height:84px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.live{background:var(--code);color:var(--code-ink);font:13px/1.5 var(--mono);border-radius:10px;padding:10px 12px;height:84px;overflow:hidden;white-space:pre-wrap;word-break:break-all}
 .small{font-size:.9rem;color:var(--muted)}
 ol{margin:0;padding-left:22px;display:grid;gap:4px}
 textarea{width:100%;min-height:160px;font:12px var(--mono);border:2px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:var(--ink)}
@@ -131,6 +131,7 @@ function setStatus() {
   $("status").innerHTML = lines.map(([ok, text]) => `<div class="st"><span class="dot ${ok ? "ok" : "no"}"></span><span>${text.replace(/</g, "&lt;")}</span></div>`).join("");
 }
 
+const LATEST = {}; let livePending = false;
 function record(src, data) {
   const t = Math.round(performance.now() - t0);
   const last = LOG[LOG.length - 1];
@@ -138,14 +139,15 @@ function record(src, data) {
   else LOG.push({ t, tEnd: t, src, label, data, n: 1 });
   if (LOG.length > 20000) LOG.splice(0, LOG.length - 20000);
   const live = $("live");
-  live.textContent = `[${src}] ${data}\n` + live.textContent.split("\n").slice(0, 12).join("\n");
+  LATEST[src] = data;   // one line per source, so nothing scrolls
+  if (!livePending) { livePending = true; requestAnimationFrame(() => { livePending = false; live.textContent = Object.entries(LATEST).map(([k, v]) => `[${k}] ${v}`).join("\n"); }); }
   $("bCopy").disabled = false;
   renderLog();
 }
 let renderPending = false;
 function renderLog() {
   if (renderPending) return; renderPending = true;
-  requestAnimationFrame(() => { renderPending = false; $("logOut").value = logText(); });
+  requestAnimationFrame(() => { renderPending = false; if (!recording) $("logOut").value = logText(); });
 }
 function logText() {
   const head = [
@@ -317,6 +319,7 @@ function showStep() {
 function stop() {
   recording = false; clearTimeout(stepTimer); label = "after recording";
   $("bStart").disabled = false; $("bStop").disabled = true;
+  renderLog();   // fill the log box now that recording has stopped
 }
 $("bStart").onclick = () => {
   if (!sources.length) { alertBox("Connect the controller first (step 1). If nothing connects, record anyway so we know that."); }
