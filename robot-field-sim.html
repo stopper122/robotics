@@ -3460,6 +3460,9 @@ function padAxisD(gp, pf) {
 }
 const PAD_BTN = { EUp: 3, EDown: 0, FUp: 2, FDown: 1, LUp: 4, LDown: 6, RUp: 5, RDown: 7 };   // standard gamepad button numbers (Y A X B LB LT RB RT)
 
+// "Flip left/right" button: if a real controller still reads left/right backwards, the teacher or student
+// clicks it once and this computer remembers it. It flips B and C for real controllers (not the screen or keys).
+let FLIP_LR = LS.get("rfs.flipLR", false);
 function readCtrl() {
   const axes = zeroAxes(), btn = zeroBtns(), srcs = new Set();
   const take = (a, v, src) => { v = Math.round(Math.max(-100, Math.min(100, v))); if (Math.abs(v) > Math.abs(axes[a])) axes[a] = v; if (v) srcs.add(src); };
@@ -3468,7 +3471,7 @@ function readCtrl() {
   for (const k of BTN_KEYS) press(k, SCREEN.btn[k], "screen");
   for (const c of KEYS) { if (KEYMAP[c]) take(KEYMAP[c][0], KEYMAP[c][1], "keys"); if (KEYBTN[c]) press(KEYBTN[c], true, "keys"); }
   if (performance.now() - SER.t < 300) {
-    for (const a in SER.axes) take(a, SER.axes[a], SER.kind === "Arduino" ? "arduino" : SER.kind === "IQ controller" ? "iq controller" : "brain");
+    for (const a in SER.axes) take(a, (FLIP_LR && (a === "B" || a === "C") ? -1 : 1) * SER.axes[a], SER.kind === "Arduino" ? "arduino" : SER.kind === "IQ controller" ? "iq controller" : "brain");
     for (const k of BTN_KEYS) press(k, SER.btn[k], SER.kind === "Arduino" ? "arduino" : SER.kind === "IQ controller" ? "iq controller" : "brain");
   }
   const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
@@ -3477,7 +3480,7 @@ function readCtrl() {
     const pf = padProfile(gp);
     // The other kind of V5 (up/down not on axis 5) also sends left/right backwards, so flip B and C for it.
     // VEX's rule: B and C are + to the right.
-    const dAxis = padAxisD(gp, pf), lr = isV5Pad(gp) && dAxis !== pf.axes.D ? -1 : 1;
+    const dAxis = padAxisD(gp, pf), lr = (isV5Pad(gp) && dAxis !== pf.axes.D ? -1 : 1) * (FLIP_LR ? -1 : 1);
     take("A", -ax(pf.axes.A), pf.src); take("B", lr * ax(pf.axes.B), pf.src); take("C", lr * ax(pf.axes.C), pf.src); take("D", -ax(dAxis), pf.src);
     const hv = pf.hat ? gp.axes[pf.hat.axis] : undefined;
     for (const k of BTN_KEYS) {
@@ -3770,7 +3773,8 @@ function buildPad() {
       <button class="btn" type="button" id="padConnect">Connect real controller</button>
       <button class="btn" type="button" id="padHow">How?</button>
       <a class="btn" id="padGuide" style="text-decoration:none;color:inherit" href="https://stopper122.github.io/robotics/controller-guide.html" target="_blank" rel="noopener" title="How to program the controller">Help</a>
-      <button class="btn" type="button" id="padArduino" title="Build your own controller with an Arduino">Arduino</button></div>
+      <button class="btn" type="button" id="padArduino" title="Build your own controller with an Arduino">Arduino</button>
+      <button class="btn" type="button" id="padFlip" aria-pressed="false" title="Use this if pushing a stick right shows the dot moving left">Flip left/right</button></div>
     <div class="padbody">
       <div class="pside">
         <div class="pbtns">${b("LUp", "L▲")}${b("LDown", "L▼")}</div>
@@ -3784,7 +3788,7 @@ function buildPad() {
         <div class="pbtns">${b("FUp", "F▲")}${b("FDown", "F▼")}</div>
       </div>
     </div>
-    <p class="hint">Drag the sticks or use the keyboard: W A S D = left stick, arrow keys = right stick, 1 to 8 = E▲ E▼ F▲ F▼ L▲ L▼ R▲ R▼. An IQ (2nd gen) controller works too: turn it on, plug it in with USB, and click Connect real controller. A VEX V5 controller also works: turn it off, plug it in with USB, and press a button. On a V5, E▲ = up or left arrow, E▼ = down or right arrow, F▲ = X or A, F▼ = Y or B, L = L1 and L2, R = R1 and R2. An Xbox-style USB controller also works.</p>`;
+    <p class="hint">Drag the sticks or use the keyboard: W A S D = left stick, arrow keys = right stick, 1 to 8 = E▲ E▼ F▲ F▼ L▲ L▼ R▲ R▼. An IQ (2nd gen) controller works too: turn it on, plug it in with USB, and click Connect real controller. A VEX V5 controller also works: turn it off, plug it in with USB, and press a button. On a V5, E▲ = up or left arrow, E▼ = down or right arrow, F▲ = X or A, F▼ = Y or B, L = L1 and L2, R = R1 and R2. An Xbox-style USB controller also works. If a stick moves the wrong way left and right, click Flip left/right.</p>`;
   padBox.querySelectorAll("[data-btn]").forEach(el => {
     const set = on => { SCREEN.btn[el.dataset.btn] = on; };
     el.addEventListener("pointerdown", e => { e.preventDefault(); el.setPointerCapture(e.pointerId); set(true); });
@@ -3805,6 +3809,10 @@ function buildPad() {
     el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
   });
   document.getElementById("padConnect").onclick = () => { connectBrain(); };
+  const flipBtn = document.getElementById("padFlip");
+  const showFlip = () => { flipBtn.setAttribute("aria-pressed", String(FLIP_LR)); flipBtn.textContent = FLIP_LR ? "Left/right flipped ✓" : "Flip left/right"; };
+  flipBtn.onclick = () => { FLIP_LR = !FLIP_LR; LS.set("rfs.flipLR", FLIP_LR); showFlip(); };
+  showFlip();
   document.getElementById("padHow").onclick = () => textDialog("Use the real controller",
     "IQ (2nd gen) controller: turn it on, plug it into this computer with USB, click \"Connect real controller\" and pick the VEX port. You don't need a Brain or a program. If nothing moves, click it again and pick the other VEX port. IQ (1st gen) controller: it can't plug into a computer, so it goes through the Brain. 1) Copy this program into a new VEXcode IQ Python project and download it to the Brain. 2) Close VEXcode, keep the Brain plugged in with USB, and turn on the paired controller. 3) Run the program on the Brain. 4) Click \"Connect real controller\" and pick the VEX port. If nothing moves, click it again and pick the other VEX port. Works in Chrome or Edge from the class website.",
     BRAIN_PROGRAM, null);
