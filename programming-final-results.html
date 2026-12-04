@@ -32,7 +32,7 @@ button{font:700 .98rem var(--body);padding:10px 16px;border:0;border-radius:10px
 button.secondary{background:transparent;color:var(--ink);border:2px solid var(--line)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tablewrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:900px;font-size:.9rem}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:.9rem}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .score{font:800 1.4rem var(--display)}
@@ -54,16 +54,16 @@ details summary{cursor:pointer}
     <div class="btns"><button type="button" id="read">Read the codes</button><button type="button" class="secondary" id="csv" disabled>Download CSV</button><span class="muted small" id="count"></span></div>
   </section>
   <section class="panel" id="out" hidden>
-    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Score</th><th>Level 1</th><th>Level 2</th><th>Level 3</th><th>Level 4</th><th>Time</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Score</th><th>Tasks in order</th><th>Time</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
   </section>
   <section class="panel">
     <h2>How it is scored</h2>
-    <p>Each level has 6 versions with different numbers. A student's version comes from their name and start time, so neighbors get different tasks. The Check button runs the program on test fields that change (the wall moves, the lines move, the sign changes color), so a program only scores 4 if it really uses its sensors. Students get 3 checks per level.</p>
-    <p>A check score of 4 on Level L shows Level L, a 3 shows L − 0.5, a 2 shows L − 1, and a 1 shows L − 2. The final score is the best level shown (0 to 4), like the SolidWorks practical.</p>
+    <p>The final is adaptive, like the written final. Every student starts with a Level 2 task. A task counts as done when a check scores 4; then the next task is a level harder. If no check reaches 4 in 3 tries, or the student moves on, the next task is a level easier. It stops once the estimate is clear (4 to 8 tasks), and the score is that estimate on the 0-4 scale, using the same model as the written final.</p>
+    <p>Each level has 6 versions with different numbers, picked at random without repeats, so neighbors get different tasks. The Check button runs the program on test fields that change (the wall moves, the lines move, the sign changes color), so a program only scores 4 if it really uses its sensors. Tasks use only driving and turning, the Bumper, and the Color sensor.</p>
     <details><summary>All versions</summary><div id="vers" class="small"></div></details>
   </section>
 </main>
-<script src="robot-final/tasks.js?v=1"></script>
+<script src="robot-final/tasks.js?v=2"></script>
 <script>
 'use strict';
 const R = window.RFINAL, $ = id => document.getElementById(id);
@@ -78,19 +78,16 @@ function readCodes() {
   $('count').textContent = `${list.length} code${list.length === 1 ? '' : 's'} read`;
   $('csv').disabled = !list.length; $('out').hidden = !list.length;
   $('rows').innerHTML = list.map(({ code, d }) => {
-    if (!d.ok) return `<tr><td colspan="8" class="bad">This code could not be read.</td><td class="small">${esc(code)}</td></tr>`;
-    const cells = [1, 2, 3, 4].map(lv => {
-      const ch = d.items.filter(it => it.lv === lv).map(it => it.x), v = R.examVariant(d.name, d.start, lv);
-      return `<td class="lv">${ch.length ? `<b>${Math.max(...ch)}</b>/4 <span class="v">(checks: ${ch.join(', ')})</span>` : '<span class="muted">not checked</span>'}<br><span class="v">v${v}: ${esc(R.describe(lv, v))}</span></td>`;
-    }).join('');
-    return `<tr><td><b>${esc(d.name)}</b>${d.valid ? '' : '<br><span class="bad">not valid</span>'}${d.attempt > 1 ? `<br><span class="muted small">attempt ${d.attempt} on that computer</span>` : ''}</td><td>${d.period}</td><td class="score">${d.score.toFixed(1)}</td>${cells}<td class="small">${d.start.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${d.minutes} min${d.leaves ? `<br>left the page ${d.leaves}×` : ''}</td><td class="small" style="word-break:break-all;max-width:150px">${esc(code)}</td></tr>`;
+    if (!d.ok || !d.tasks) return `<tr><td colspan="5" class="bad">This code could not be read${d.ok && !d.tasks ? ' (made by an older test version of the final)' : ''}.</td><td class="small">${esc(code)}</td></tr>`;
+    const tasks = d.tasks.map((t, i) => `<li><b class="${t.ok ? 'good' : 'bad'}">${t.ok ? '✓' : '✗'}</b> Level ${t.lv} <span class="v">v${t.v}: ${esc(R.describe(t.lv, t.v))}</span><br><span class="v">best check ${t.best}/4 after ${t.nChecks} check${t.nChecks === 1 ? '' : 's'}${t.early ? ', moved on' : ''}</span></li>`).join('');
+    return `<tr><td><b>${esc(d.name)}</b>${d.valid ? '' : '<br><span class="bad">not valid</span>'}${d.attempt > 1 ? `<br><span class="muted small">attempt ${d.attempt} on that computer</span>` : ''}</td><td>${d.period}</td><td class="score">${d.score.toFixed(1)}</td><td class="lv"><ol style="margin:0;padding-left:18px">${tasks}</ol></td><td class="small">${d.start.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${d.minutes} min${d.leaves ? `<br>left the page ${d.leaves}×` : ''}</td><td class="small" style="word-break:break-all;max-width:150px">${esc(code)}</td></tr>`;
   }).join('');
 }
 function csv() {
   const q = v => `"${String(v).replace(/"/g, '""')}"`;
-  const head = ['Name', 'Period', 'Score', 'Level 1', 'Level 2', 'Level 3', 'Level 4', 'Valid', 'Started', 'Minutes', 'Left page', 'Attempt', 'Code'];
-  const rows = LAST.filter(x => x.d.ok).map(({ code, d }) => [d.name, d.period, d.score.toFixed(1),
-    ...[1, 2, 3, 4].map(lv => { const ch = d.items.filter(it => it.lv === lv).map(it => it.x); return ch.length ? Math.max(...ch) : ''; }),
+  const head = ['Name', 'Period', 'Score', 'Tasks (level, right?)', 'Valid', 'Started', 'Minutes', 'Left page', 'Attempt', 'Code'];
+  const rows = LAST.filter(x => x.d.ok && x.d.tasks).map(({ code, d }) => [d.name, d.period, d.score.toFixed(1),
+    d.tasks.map(t => 'L' + t.lv + (t.ok ? '+' : '-')).join(' '),
     d.valid ? 'yes' : 'NO', d.start.toISOString(), d.minutes, d.leaves, d.attempt, code]);
   const blob = new Blob([[head, ...rows].map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'programming-final-results.csv'; a.click();

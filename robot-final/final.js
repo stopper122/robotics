@@ -1,9 +1,11 @@
 /* Robotics Programming Final, inside the Robot Field Sim.
-   robot-field-sim.html?final=1         the graded final (one try per student, gives an RP- code)
-   robot-field-sim.html?final=practice  practice: other numbers, unlimited checks, hints after each check
-   Four levels, one task each. Students program the robot, then press Check: the sim runs their program on
-   test fields it changes (walls move, lines move, the sign changes color), and scores the run 0-4.
-   Final score = the best level shown (RFINAL.score in tasks.js), like the SolidWorks practical.
+   robot-field-sim.html?final=1         the graded final: adaptive, gives an RP- code
+   robot-field-sim.html?final=practice  practice: "Like the final" (same adaptive run, no grade, tips and a how-to)
+                                        or "Pick a level" (choose a level, 3 practice versions each)
+   Adaptive like the written final (Jason 2026-12-04): one task at a time from Level 2; a task the robot does
+   (a check scores 4) moves up a level, one it doesn't moves down, until the 0-4 level is clear (RFINAL.finished).
+   Each check runs the student's program on test fields that change (walls move, lines move, the sign changes).
+   Only basic movement/control, the Bumper and the Color sensor (Jason 2026-12-04).
    Needs robot-final/tasks.js first. Uses the sim's own globals (LEVELS, testRun, WALLS, FLOOR ...). */
 (function () {
   'use strict';
@@ -12,8 +14,8 @@
   const PRACTICE = Q.get('final') === 'practice' || Q.has('practice');
   const R = window.RFINAL;
   const XLOCK = false;      // testing mode while false: anyone can start a new attempt. (No start code or PIN yet: Jason 2026-12-02.)
-  const XCHECKS = 3;        // checks per level in the graded final (the best one counts). Practice: unlimited.
-  const KEY = PRACTICE ? 'rfs-final-practice-v1' : 'rfs-final-v1', ATT = 'rfs-final-attempts';
+  const XCHECKS = 3;        // checks per task in the graded final. Practice: unlimited.
+  const KEY = PRACTICE ? 'rfs-final-practice-v2' : 'rfs-final-v2', ATT = 'rfs-final-attempts';
   const PFX = PRACTICE ? 'pfin' : 'fin';
   const $ = id => document.getElementById(id);
   const ld = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -53,7 +55,7 @@
     if (lv === 2) {
       const y = 400;
       return { ...base, start: [0, -700, 0], walls: l2Walls(y), floor: [], wallY: y,
-        guides: p.kind === 'dist' ? [{ y: y - 20 - p.D, x1: -500, x2: 500, label: p.D + ' mm from the wall' }] : [], task: 'Stop with a sensor.' };
+        guides: [], task: 'Stop with the Bumper.' };
     }
     if (lv === 3) return { ...base, start: [0, -850, 0], walls: l3Walls(p), floor: lineFloor(LINESETS[0]), lines: LINESETS[0].slice(), guides: [], task: 'Count.' };
     return { ...base, start: [0, -800, 0], walls: l4Walls(700, 700), floor: l4Floor(p.a), sign: p.a, guides: [], task: 'Read the sign.' };
@@ -62,36 +64,32 @@
     const T = d => d === 'left' ? 'left' : 'right';
     if (lv === 1) return { goal: 'Drive the dashed route. Stop on the green square.',
       steps: [`Drive forward ${p.A} mm.`, `Turn ${T(p.first)} 90 degrees.`, `Drive forward ${p.B} mm.`, `Turn ${T(other(p.first))} 90 degrees.`, `Drive forward ${p.C} mm.`, 'The robot must end on the green square.'] };
-    if (lv === 2) return p.kind === 'dist'
-      ? { goal: `Drive toward the wall. Stop ${p.D} mm away from it. Then turn ${p.turn} 90 degrees.`,
-        steps: ['The wall moves! The test puts it in 3 different places, so measure with the sensor, not a ruler.', `Drive forward until {DIST} (the Distance sensor) reads ${p.D} mm.`, 'Stop driving.', `Turn ${p.turn} 90 degrees.`] }
-      : { goal: `Drive until {B1} (the Bumper) hits the wall. Then back up ${p.R} mm and stop.`,
-        steps: ['The wall moves! The test puts it in 3 different places, so let the Bumper tell you when you get there.', 'Drive forward until {B1} is pressed.', 'Stop driving.', `Back up (drive reverse) ${p.R} mm.`] };
+    if (lv === 2) return { goal: `Drive until {B1} (the Bumper) hits the wall. Then back up ${p.R} mm${p.turn ? ` and turn ${p.turn} 90 degrees` : ' and stop'}.`,
+      steps: ['The wall moves! The test puts it in 3 different places, so let the Bumper tell you when you get there.', 'Drive forward until {B1} is pressed.', 'Stop driving right away (don\'t keep pushing the wall).', `Back up (drive reverse) ${p.R} mm.`, ...(p.turn ? [`Turn ${p.turn} 90 degrees.`] : [])] };
     if (lv === 3) return p.kind === 'nth'
       ? { goal: `Drive forward and stop on black line number ${p.N}.`,
         steps: ['The lines move! The test uses 3 different line patterns.', 'Count each black line {COLOR} (the Color sensor) drives over. Use a variable.', `Stop when {COLOR} is on line ${p.N}.`] }
       : { goal: 'Count the black lines on the way to the wall. Print how many there were.',
         steps: ['The test uses 3 different line patterns. Each one has a different number of lines.', 'Drive forward. Add 1 to a variable each time {COLOR} (the Color sensor) drives over a black line.',
-          p.stop === 'bump' ? 'Stop when {B1} (the Bumper) hits the wall.' : `Stop ${p.D} mm from the wall (use {DIST}, the Distance sensor).`, 'Print the number of lines you counted.'] };
-    return { goal: `Read the color sign. Turn the way it says. Then stop ${p.D} mm from the wall.`,
+          'Stop when {B1} (the Bumper) hits the wall.', 'Print the number of lines you counted.'] };
+    return { goal: `Read the color sign. Turn the way it says. Drive until {B1} (the Bumper) hits the wall, then back up ${p.D} mm.`,
       steps: ['Drive forward until {COLOR} (the Color sensor) sees the sign (the colored square).', `${cap(p.a)} sign: turn ${p.aDir} 90 degrees. ${cap(p.b)} sign: turn ${other(p.aDir)} 90 degrees.`,
-        `Drive toward the wall. Stop ${p.D} mm from it (use {DIST}, the Distance sensor).`, 'The test runs 4 times. It changes the sign color and moves the side walls.'] };
+        'Drive toward the wall until {B1} is pressed. Stop right away.', `Back up (drive reverse) ${p.D} mm.`, 'The test runs 4 times. It changes the sign color and moves the side walls.'] };
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
-  const SETUP = (lv, p) => lv === 1 ? ['DT'] : lv === 2 ? (p.kind === 'dist' ? ['DT', 'DIST'] : ['DT', 'B1'])
-    : lv === 3 ? (p.kind === 'nth' ? ['DT', 'COLOR'] : p.stop === 'bump' ? ['DT', 'COLOR', 'B1'] : ['DT', 'COLOR', 'DIST']) : ['DT', 'COLOR', 'DIST'];
+  const SETUP = (lv, p) => lv === 1 ? ['DT'] : lv === 2 ? ['DT', 'B1'] : lv === 3 ? (p.kind === 'nth' ? ['DT', 'COLOR'] : ['DT', 'COLOR', 'B1']) : ['DT', 'COLOR', 'B1'];
 
-  // put the 4 levels (for this student's versions) into the sim's level list
-  function installLevels() {
-    for (let lv = 1; lv <= 4; lv++) {
-      const v = verOf(lv), L = makeLevel(lv, v), p = R.V[lv][v];
-      const i = LEVELS.findIndex(l => l.id === L.id);
-      if (i >= 0) LEVELS[i] = L; else LEVELS.push(L);
-      TASK_STEPS[L.id] = stepsFor(lv, p);
-      LEVEL_SETUP[L.id] = SETUP(lv, p);
-    }
+  // put a level into the sim's level list under this id
+  function install(id, lv, v, name) {
+    const L = { ...makeLevel(lv, v), id, name }, p = R.V[lv][v];
+    const i = LEVELS.findIndex(l => l.id === id);
+    if (i >= 0) LEVELS[i] = L; else LEVELS.push(L);
+    TASK_STEPS[id] = stepsFor(lv, p); LEVEL_SETUP[id] = SETUP(lv, p);
+    return L;
   }
-  const verOf = lv => PRACTICE ? (X.pv && X.pv[lv]) || 7 : R.examVariant(X.name, X.start, lv);
+  const TASK_ID = PFX + 't';   // the adaptive task (one at a time); pick-a-level practice uses pfin1..pfin4
+  // pick-a-level practice: the 4 levels with this student's practice versions
+  function installPick() { for (let lv = 1; lv <= 4; lv++) install(PFX + lv, lv, (X.pv && X.pv[lv]) || 7, `Level ${lv}: ${R.LEVEL_NAMES[lv]}`); }
   const cur = () => lvl().finalLv ? lvl() : null;
   // put the shown field back (after a test or a replay changed it)
   function restoreField() {
@@ -102,7 +100,6 @@
 
   /* ---------------- checks ---------------- */
   const res = (score, said, hint) => ({ score, said, hint: score < 4 ? hint || '' : '' });
-  const front = () => devOf('distance').find(d => (d.mount || 'front') === 'front' && plugged(d, 'distance'));
   const bumperFront = () => devOf('bumper').find(b => (b.mount || 'front') === 'front');
   function setField(walls, floor, start) { return () => { WALLS = copyWalls(walls); FLOOR = copyFloor(floor); FLOOR_VER++; START = start.slice(); CUBES = []; }; }
   function mark(st, ok, note) { if (st.rec) { st.rec.ok = ok; st.rec.note = note; } }
@@ -128,48 +125,37 @@
   }
 
   async function check2(L, p) {
-    const dist = p.kind === 'dist';
-    if (dist && !front()) return res(0, 'There is no Distance sensor on the front of the robot.', 'Open Devices. Add a Distance sensor. Set Mounted on to Front.');
-    if (!dist && !bumperFront()) return res(0, 'There is no Bumper on the front of the robot.', 'Open Devices. Add a Bumper. Set Mounted on to Front.');
-    let ok = 0, stopRight = 0, moved = 0, lastSaid = '';
-    const ys = [400, 150, 750];
-    for (const y of ys) {
+    if (!bumperFront()) return res(0, 'There is no Bumper on the front of the robot.', 'Open Devices. Add a Bumper. Set Mounted on to Front.');
+    let ok = 0, backRight = 0, touchedAll = 0, moved = 0, lastSaid = '';
+    const where = y => y === 400 ? 'where you see it' : y < 400 ? 'closer' : 'farther';
+    for (const y of [400, 150, 750]) {
       let touched = false, push = 0;
-      const st = await run(`Wall ${y === 400 ? 'where you see it' : y < 400 ? 'closer' : 'farther'}`, 25, [l2Walls(y), [], L.start],
+      const st = await run(`Wall ${where(y)}`, 25, [l2Walls(y), [], L.start],
         () => { if (y - 20 - W.y - hl() <= 6) touched = true; if (W.blocked && Math.abs(W.lastWL) + Math.abs(W.lastWR) > 0.01) push += DT; });
       if (st.noProgram) return nothing(st);
       moved = Math.max(moved, st.moved);
       const gap = y - 20 - W.y - hl(), h = norm(W.rot);
-      let good, near;
-      if (dist) {
-        near = Math.abs(gap - p.D) <= 40 && st.still;
-        good = near && Math.abs(h - want(p.turn)) <= 12;
-        mark(st, good, `stopped ${Math.round(gap)} mm from the wall${near && !good ? ', but did not turn ' + p.turn : ''}`);
-        if (!near) lastSaid = `With the wall ${y < 400 ? 'closer' : y > 400 ? 'farther' : 'where you see it'}, the robot stopped ${Math.round(gap)} mm from it instead of ${p.D} mm.`;
-      } else {
-        near = touched && push <= 0.6;
-        good = near && Math.abs(gap - p.R) <= 40 && Math.abs(h) <= 12 && st.still;
-        mark(st, good, !touched ? 'never touched the wall' : push > 0.6 ? `kept pushing the wall for ${push.toFixed(1)} s` : `hit the wall, then ended ${Math.round(gap)} mm from it`);
-        if (!touched) lastSaid = `With the wall ${y < 400 ? 'closer' : y > 400 ? 'farther' : 'where you see it'}, the robot never touched it.`;
-        else if (push > 0.6) lastSaid = `With the wall ${y < 400 ? 'closer' : y > 400 ? 'farther' : 'where you see it'}, the robot kept pushing the wall for ${push.toFixed(1)} seconds instead of stopping when the Bumper was pressed.`;
-        else if (!good) lastSaid = `After the Bumper hit, the robot ended ${Math.round(gap)} mm from the wall instead of ${p.R} mm.`;
-      }
-      if (good) ok++; if (near) stopRight++;
+      const hit = touched && push <= 0.6, back = hit && Math.abs(gap - p.R) <= 40 && st.still, turnOk = Math.abs(h - (p.turn ? want(p.turn) : 0)) <= 12;
+      const good = back && turnOk;
+      mark(st, good, !touched ? 'never touched the wall' : push > 0.6 ? `kept pushing the wall for ${push.toFixed(1)} s` : `hit the wall, then ended ${Math.round(gap)} mm from it${back && !turnOk ? (p.turn ? ', but did not turn ' + p.turn : ', but turned') : ''}`);
+      if (!touched) lastSaid = `With the wall ${where(y)}, the robot never touched it.`;
+      else if (push > 0.6) lastSaid = `With the wall ${where(y)}, the robot kept pushing the wall for ${push.toFixed(1)} seconds instead of stopping when the Bumper was pressed.`;
+      else if (!back) lastSaid = `After the Bumper hit, the robot ended ${Math.round(gap)} mm from the wall instead of ${p.R} mm.`;
+      else if (!turnOk) lastSaid = p.turn ? `After backing up, the robot did not turn ${p.turn} 90 degrees.` : 'After backing up, the robot turned. It should just stop.';
+      if (good) ok++; if (back) backRight++; if (hit) touchedAll++;
     }
     restoreField();
     if (moved < 20) return res(0, 'The robot did not move.', 'Check Devices. Then check that your blocks are under "when started".');
     const said = `The test moved the wall 3 times. The robot did the whole task ${ok} of 3 times.`;
     if (ok === 3) return res(4, said);
-    if (ok === 2) return res(3, said + ' ' + lastSaid, dist ? 'Use "wait until" with the distance, so the robot stops wherever the wall is.' : 'Wait until the Bumper is pressed, then back up.');
-    if (stopRight === 3) return res(3, said + (dist ? ` It stopped at the right distance every time, but did not turn ${p.turn} 90 degrees.` : ` It hit the wall every time, but did not back up ${p.R} mm.`), dist ? `After you stop, turn ${p.turn} 90 degrees.` : `After the Bumper is pressed, drive reverse ${p.R} mm.`);
-    if (ok || stopRight) return res(2, said + ' ' + lastSaid, dist ? 'A fixed "drive forward for ___ mm" only works for one wall. Drive, then "wait until" the Distance sensor reads less than your number.' : 'Drive forward, then "wait until" the Bumper is pressed.');
-    return res(1, said + ' ' + lastSaid, dist ? 'Drive forward. Wait until the Distance sensor reads less than ' + p.D + ' mm. Stop.' : 'Drive forward. Wait until the Bumper is pressed. Stop.');
+    if (ok === 2 || backRight === 3) return res(3, said + ' ' + lastSaid, backRight === 3 ? (p.turn ? `After you back up, turn ${p.turn} 90 degrees.` : 'After you back up, stop.') : 'Wait until the Bumper is pressed, then stop and back up.');
+    if (ok || touchedAll === 3) return res(2, said + ' ' + lastSaid, touchedAll === 3 ? `After the Bumper is pressed, stop, then drive reverse ${p.R} mm.` : 'A fixed "drive forward for ___ mm" only works for one wall. Drive, then "wait until" the Bumper is pressed.');
+    return res(1, said + ' ' + lastSaid, 'Drive forward. Wait until the Bumper is pressed. Stop.');
   }
 
   async function check3(L, p) {
     if (!downColor()) return res(0, 'There is no Color sensor pointing down.', 'Open Devices. Add a Color sensor. Set it to point Down.');
-    if (p.kind === 'count' && p.stop === 'bump' && !bumperFront()) return res(0, 'There is no Bumper on the front of the robot.', 'Open Devices. Add a Bumper on the front.');
-    if (p.kind === 'count' && p.stop === 'dist' && !front()) return res(0, 'There is no Distance sensor on the front of the robot.', 'Open Devices. Add a Distance sensor on the front.');
+    if (p.kind === 'count' && !bumperFront()) return res(0, 'There is no Bumper on the front of the robot.', 'Open Devices. Add a Bumper on the front.');
     let ok = 0, near = 0, printRight = 0, stopRight = 0, moved = 0, notes = [];
     for (let k = 0; k < LINESETS.length; k++) {
       const ys = LINESETS[k];
@@ -186,13 +172,13 @@
         if (!good) notes.push(idx >= 0 ? `On pattern ${k + 1} it stopped on line ${idx + 1}.` : st.still ? `On pattern ${k + 1} it stopped between lines.` : `On pattern ${k + 1} it never stopped.`);
       } else {
         const gap = L3WALL - 20 - W.y - hl();
-        const stopOk = st.still && (p.stop === 'bump' ? touched && gap <= 40 : Math.abs(gap - p.D) <= 40);
+        const stopOk = st.still && touched && gap <= 40;
         const nums = st.prints.map(t => parseFloat(t)).filter(n => isFinite(n));
         const last = nums.length ? nums[nums.length - 1] : null, pr = last === ys.length;
         mark(st, pr && stopOk, `${last === null ? 'printed no number' : 'printed ' + last}, ${ys.length} lines${stopOk ? '' : ', did not stop right'}`);
         if (pr && stopOk) ok++; if (pr) printRight++; if (stopOk) stopRight++;
         if (!pr) notes.push(`Pattern ${k + 1} has ${ys.length} lines. The robot ${last === null ? 'printed no number' : 'printed ' + last}.`);
-        else if (!stopOk) notes.push(`On pattern ${k + 1} the robot did not stop ${p.stop === 'bump' ? 'at the wall' : p.D + ' mm from the wall'}.`);
+        else if (!stopOk) notes.push(`On pattern ${k + 1} the robot did not stop at the wall.`);
       }
     }
     restoreField();
@@ -204,56 +190,98 @@
       if (ok === 1) return res(2, said, 'A fixed distance only works for one pattern. Count the lines with a variable instead.');
       return res(1, said, 'Each time the sensor sees black, add 1. Then wait until it sees white again before you count the next line.');
     }
-    if (ok === 2 || printRight === 3) return res(3, said, p.stop === 'bump' ? 'Stop when the Bumper is pressed.' : `Stop when the Distance sensor reads ${p.D} mm.`);
+    if (ok === 2 || printRight === 3) return res(3, said, 'Stop when the Bumper is pressed.');
     if (printRight || stopRight === 3) return res(2, said, 'Add 1 each time the sensor sees black. Wait until it sees white again before counting the next line. Print the variable at the end.');
     return res(1, said, 'Make a variable. Set it to 0. Add 1 for each black line. Print it at the end.');
   }
 
   async function check4(L, p) {
     if (!downColor()) return res(0, 'There is no Color sensor pointing down.', 'Open Devices. Add a Color sensor. Set it to point Down.');
-    if (!front()) return res(0, 'There is no Distance sensor on the front of the robot.', 'Open Devices. Add a Distance sensor on the front.');
-    let ok = 0, dirOk = 0, moved = 0, notes = [];
-    const seen = { a: 0, b: 0 };
+    if (!bumperFront()) return res(0, 'There is no Bumper on the front of the robot.', 'Open Devices. Add a Bumper on the front.');
+    let ok = 0, dirOk = 0, hitOk = 0, moved = 0, notes = [];
     for (const [which, lx, rx] of L4RUNS) {
-      const color = signColor(p, which), dir = dirFor(p, color);
-      const st = await run(`${cap(color)} sign`, 40, [l4Walls(lx, rx), l4Floor(color), L.start]);
+      const color = signColor(p, which), dir = dirFor(p, color), wx = dir === 'left' ? -lx + 20 : rx - 20;
+      let touched = false, push = 0;
+      const st = await run(`${cap(color)} sign`, 40, [l4Walls(lx, rx), l4Floor(color), L.start], () => {
+        if (Math.abs(norm(W.rot) - want(dir)) <= 15 && Math.abs(wx - W.x) - hl() <= 6) touched = true;
+        if (W.blocked && Math.abs(W.lastWL) + Math.abs(W.lastWR) > 0.01) push += DT; });
       if (st.noProgram) return nothing(st);
       moved = Math.max(moved, st.moved);
-      const h = norm(W.rot), dOk = Math.abs(h - want(dir)) <= 15, gap = frontAhead(), gOk = dOk && Math.abs(gap - p.D) <= 40 && st.still;
+      const h = norm(W.rot), dOk = Math.abs(h - want(dir)) <= 15, gap = Math.abs(wx - W.x) - hl();
+      const hit = dOk && touched && push <= 0.6, gOk = hit && Math.abs(gap - p.D) <= 40 && st.still;
       const turned = Math.abs(h - 90) <= 15 ? 'right' : Math.abs(h + 90) <= 15 ? 'left' : null;
-      mark(st, gOk, `${turned ? 'turned ' + turned : 'did not turn 90 degrees'}${dOk ? `, stopped ${Math.round(gap)} mm from the wall` : ''}`);
-      if (gOk) { ok++; seen[which]++; } if (dOk) dirOk++;
-      if (!gOk) notes.push(!dOk ? `With the ${color} sign the robot ${turned ? 'turned ' + turned : 'did not turn 90 degrees'}. It should turn ${dir}.` : `With the ${color} sign the robot turned the right way but stopped ${Math.round(gap)} mm from the wall instead of ${p.D} mm.`);
+      mark(st, gOk, `${turned ? 'turned ' + turned : 'did not turn 90 degrees'}${!dOk ? '' : !touched ? ', never touched the wall' : push > 0.6 ? ', kept pushing the wall' : `, hit the wall, ended ${Math.round(gap)} mm from it`}`);
+      if (gOk) ok++; if (dOk) dirOk++; if (hit) hitOk++;
+      if (!gOk) notes.push(!dOk ? `With the ${color} sign the robot ${turned ? 'turned ' + turned : 'did not turn 90 degrees'}. It should turn ${dir}.`
+        : !touched ? `With the ${color} sign the robot turned the right way but never touched the wall.`
+        : push > 0.6 ? `With the ${color} sign the robot kept pushing the wall instead of stopping when the Bumper was pressed.`
+        : `With the ${color} sign the robot turned the right way but ended ${Math.round(gap)} mm from the wall instead of ${p.D} mm.`);
     }
     restoreField();
     if (moved < 20) return res(0, 'The robot did not move.', 'Check Devices. Then check that your blocks are under "when started".');
     const said = `The test ran 4 times with different signs and walls. The robot did the whole task ${ok} of 4 times.` + (notes.length ? ' ' + notes[0] : '');
     if (ok === 4) return res(4, said);
-    if (ok === 3 || dirOk === 4) return res(3, said, dirOk === 4 ? `Drive, then wait until the Distance sensor reads ${p.D} mm, then stop.` : 'Watch the test that failed and compare it with the others.');
+    if (ok === 3 || dirOk === 4) return res(3, said, dirOk === 4 ? `After you turn: drive, wait until the Bumper is pressed, stop, then drive reverse ${p.D} mm.` : 'Watch the test that failed and compare it with the others.');
     if (dirOk >= 2) return res(2, said, `Use an if / else: if the Color sensor detects ${p.a}, turn ${p.aDir}. Else turn ${other(p.aDir)}.`);
     return res(1, said, 'Drive forward until the Color sensor sees the sign. Stop. Then check which color it is.');
   }
   const CHECK = { 1: check1, 2: check2, 3: check3, 4: check4 };
 
-  let busy = false, lastRes = null;
+
+  /* ---------------- the adaptive run ----------------
+     Graded final and "like the final" practice: one task at a time. A task ends when a check scores 4 (right),
+     when the checks run out (graded final: XCHECKS), or when the student moves on (not right). The next task's
+     level comes from RFINAL.nextLevel; the run ends when RFINAL.finished says the 0-4 level is clear. */
+  let busy = false, lastRes = null, sureMove = false, sureStop = false;
+  const adaptive = () => !PRACTICE || X.mode !== 'pick';
+  const doneTasks = () => (X.tasks || []).filter(t => t.done);
+  const curTask = () => { const t = X.tasks && X.tasks[X.tasks.length - 1]; return t && !t.done ? t : null; };
+  const resKey = () => adaptive() ? 't' + (X.tasks || []).length : 'l' + (cur() ? cur().finalLv : 0);
+  function showTask() {
+    const t = X.tasks[X.tasks.length - 1];
+    install(TASK_ID, t.lv, t.v, `Task ${X.tasks.length}: Level ${t.lv}, ${R.LEVEL_NAMES[t.lv]}`);
+    setLevel(TASK_ID, true);
+  }
+  function startTask() {
+    const lv = R.nextLevel(doneTasks()), k = X.tasks.length;
+    const v = R.pickVersion(lv, X.tasks.map(t => t.lv * 10 + t.v), X.seed, k, PRACTICE);
+    X.tasks.push({ lv, v, checks: [], best: 0, done: false });
+    X.next = false; sureMove = false; save(); lastRes = null;
+    showTask(); render();
+    log(`Task ${k + 1} is a Level ${lv} task. Read it, then change your program to do it.`);
+  }
+  function endTask(t, early) {
+    t.done = true; t.ok = t.best >= 4; t.early = !!early; sureMove = false;
+    if (R.finished(doneTasks())) { if (!PRACTICE) return finishExam(); X.adone = true; }
+    X.next = true; save(); render();
+  }
+  function finishExam() {
+    const t = curTask();
+    if (t) { if (t.checks.length) { t.done = true; t.ok = t.best >= 4; t.early = true; } else X.tasks.pop(); }
+    X.done = true; X.end = Date.now(); X.code = R.encode(X); save(); render(); doneScreen();
+  }
+
   async function doCheck() {
     const L = cur(); if (!L || busy || CHECKING) return;
-    const lv = L.finalLv, rec = X.lv[lv] = X.lv[lv] || { checks: [] };
-    if (!PRACTICE && rec.checks.length >= XCHECKS) return;
+    const t = adaptive() ? curTask() : null;
+    if (adaptive() && (!t || X.next)) return;
+    if (!PRACTICE && t.checks.length >= XCHECKS) return;
     if (EDIT.on) setEdit(false);
     undoReplay(); stopProgram(false); clearLog();
-    busy = true; CHECKING = true; CHECK_RUNS = []; REAL_FORCE = false; lastRes = { lv, checking: true }; render();
+    const key = resKey();
+    busy = true; CHECKING = true; CHECK_RUNS = []; REAL_FORCE = false; sureMove = false; lastRes = { key, checking: true }; render();
     let r;
-    try { r = await CHECK[lv](L, R.V[lv][L.finalV]); }
+    try { r = await CHECK[L.finalLv](L, R.V[L.finalLv][L.finalV]); }
     catch (e) { console.error(e); r = res(0, 'The check could not finish: ' + e.message, 'Run your program first and look for errors.'); }
     finally { CHECKING = false; REAL_FORCE = null; busy = false; }
     restoreField();
     r.score = Math.max(0, Math.min(4, Math.round(r.score)));
-    rec.checks.push(r.score);
-    if (!PRACTICE) X.items.push({ lv, x: r.score });
+    if (t) { t.checks.push(r.score); t.best = Math.max(t.best, r.score); }
+    else { const rec = X.lv[L.finalLv] = X.lv[L.finalLv] || { checks: [] }; rec.checks.push(r.score); }
+    lastRes = { key, ...r, runs: CHECK_RUNS.filter(x => !x.hidden) };
     save();
-    lastRes = { lv, ...r, runs: CHECK_RUNS.filter(x => !x.hidden) };
-    render(); draw();
+    if (t && (r.score >= 4 || (!PRACTICE && t.checks.length >= XCHECKS))) endTask(t, false); else render();
+    draw();
   }
 
   /* ---------------- the final's panel and screens ---------------- */
@@ -261,16 +289,20 @@
   css.textContent = `
   .fin { background: #fff8e6; border: 2px solid #f0c15a; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
   .fin .fhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .fin .fhead b { font-family: var(--display); font-size: 19px; }
-  .fin .fhead .who { color: var(--muted); font-size: 12.5px; }
+  .fin .who { color: var(--muted); font-size: 12.5px; }
   .fin .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .fin .tabs button { font: 600 13px var(--body); border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 6px 9px; cursor: pointer; }
   .fin .tabs button[aria-pressed="true"] { background: #1c2230; color: #fff; border-color: #1c2230; }
   .fin .tabs .badge { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 4px; border-radius: 9px; background: #e6e9ef; color: #1c2230; font-size: 11.5px; text-align: center; }
-  .fin .tabs .b4 { background: #c8ecd4; } .fin .tabs .b3 { background: #eef3c4; } .fin .tabs .b0, .fin .tabs .b1, .fin .tabs .b2 { background: #fbdcc8; }
+  .fin .b4 { background: #c8ecd4 !important; } .fin .b3 { background: #eef3c4 !important; } .fin .b0, .fin .b1, .fin .b2 { background: #fbdcc8 !important; }
   .fin .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .fin .left { color: var(--muted); font-size: 12.5px; }
+  .fin .trail { display: flex; gap: 4px; flex-wrap: wrap; font-size: 12px; } .fin .trail span { padding: 1px 7px; border-radius: 9px; background: #e6e9ef; }
+  .fin .trail .ok { background: #c8ecd4; } .fin .trail .no { background: #fbdcc8; } .fin .trail .now { background: #1c2230; color: #fff; }
   .fin .runs { margin: 2px 0 0; padding-left: 18px; font-size: 12.5px; } .fin .runs li { margin: 2px 0; }
   .fin .runs button { font: 600 11.5px var(--body); padding: 2px 7px; margin-left: 4px; border-radius: 5px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  .fin .how { background: #fff; border: 1px solid #c4dbf7; border-radius: 6px; padding: 6px 8px; font-size: 13px; } .fin .how ol { margin: 4px 0 0; padding-left: 20px; }
+  .fin .linkish { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font: 12.5px var(--body); cursor: pointer; }
   .finov .dlg { max-width: 600px; } .finov .body p { margin: 0; line-height: 1.5; } .finov .err { color: var(--stop); font-weight: 600; min-height: 1em; }
   .finov label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; } .finov input, .finov select { font: 15px var(--body); padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
   .finov .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -289,32 +321,60 @@
   document.body.appendChild(ov);
   const overlay = html => { $('finOvBody').innerHTML = html; ov.hidden = !html; };
 
-  const best = lv => { const c = X.lv && X.lv[lv] && X.lv[lv].checks; return c && c.length ? Math.max(...c) : null; };
-  const esc2 = s => esc(fillNames(s));
+  const bestPick = lv => { const c = X.lv && X.lv[lv] && X.lv[lv].checks; return c && c.length ? Math.max(...c) : null; };
+  function resultHTML(r, hints) {
+    if (!r) return '';
+    if (r.checking) return '<div class="score checking">Running your program on the test fields…</div>';
+    let h = `<div class="score s${r.score}"><b>Check score: ${r.score} out of 4</b><span>${esc(r.said)}</span>`;
+    if (hints && r.hint) h += `<span class="hint2">💡 Try this: ${esc(r.hint)}</span>`;
+    if (r.runs && r.runs.length) h += `<ol class="runs">${r.runs.map((x, i) => `<li>${x.ok === true ? '✓' : x.ok === false ? '✗' : '•'} ${esc(x.label)}${x.note ? ': ' + esc(x.note) : ''}<button type="button" data-watch="${i}">Watch</button></li>`).join('')}</ol>`;
+    return h + '</div>';
+  }
+  const howHTML = (lv, v, open) => `<details class="how" ${open ? 'open' : ''}><summary><b>How a working program does it</b></summary><ol>${R.howTo(lv, R.V[lv][v]).map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>`;
+  const trailHTML = () => `<div class="trail" aria-label="Tasks so far">${X.tasks.map((t, i) => `<span class="${!t.done ? 'now' : t.ok ? 'ok' : 'no'}" title="Task ${i + 1}">${i + 1}: L${t.lv} ${!t.done ? '…' : t.ok ? '✓' : '✗'}</span>`).join('')}</div>`;
+
   function render() {
-    const L = cur(); box.hidden = !L || !X; if (!L || !X) { box.innerHTML = ''; return; }
-    const lv = L.finalLv, rec = X.lv[lv] || { checks: [] }, left = XCHECKS - rec.checks.length;
-    let h = `<div class="fhead"><b>${PRACTICE ? 'Final practice' : 'Programming final'}</b>${PRACTICE ? `<span class="who">Version ${L.finalV - 6} of 3 for this level</span>` : `<span class="who">${esc(X.name)} · Period ${X.period}</span>`}</div>`;
-    h += `<div class="tabs" role="group" aria-label="Final levels">${[1, 2, 3, 4].map(k => { const b = best(k); return `<button type="button" data-lv="${k}" aria-pressed="${k === lv}">Level ${k}${b === null ? '' : `<span class="badge b${b}">${b}</span>`}</button>`; }).join('')}</div>`;
-    h += `<div class="left">${PRACTICE ? 'Practice: check as many times as you want. You get a tip after each check.' : `Level ${lv}: ${left > 0 ? `${left} of ${XCHECKS} checks left. Your best check counts.` : 'no checks left. Your best check counts.'} Run your program as many times as you want first.`}</div>`;
-    h += `<div class="row"><button class="btn go" type="button" id="finCheck" ${busy || (!PRACTICE && left <= 0) ? 'disabled' : ''}>${busy ? 'Checking…' : PRACTICE ? '✔ Check my program' : `✔ Check my program (uses 1 of ${left > 0 ? left : 0})`}</button>${lv > 1 ? '<button class="btn" type="button" id="finShuffle" title="Move the walls, lines or sign so you can test your program">🔀 Change the field</button>' : ''}${PRACTICE ? '<button class="btn" type="button" id="finNewVer">New practice version</button>' : ''}</div>`;
-    const r = lastRes && lastRes.lv === lv ? lastRes : null;
-    if (r && r.checking) h += '<div class="score checking">Running your program on the test fields…</div>';
-    else if (r) {
-      h += `<div class="score s${r.score}"><b>Check score: ${r.score} out of 4</b><span>${esc(r.said)}</span>`;
-      if (PRACTICE && r.hint) h += `<span class="hint2">💡 Try this: ${esc(r.hint)}</span>`;
-      if (r.runs && r.runs.length) h += `<ol class="runs">${r.runs.map((x, i) => `<li>${x.ok === true ? '✓' : x.ok === false ? '✗' : '•'} ${esc(x.label)}${x.note ? ': ' + esc(x.note) : ''}<button type="button" data-watch="${i}">Watch</button></li>`).join('')}</ol>`;
-      h += '</div>';
+    const L = cur(); box.hidden = !L || !X || X.done; if (box.hidden) { box.innerHTML = ''; return; }
+    let h = `<div class="fhead"><b>${PRACTICE ? 'Final practice' : 'Programming final'}</b>${PRACTICE ? '' : `<span class="who">${esc(X.name)} · Period ${X.period}</span>`}</div>`;
+    if (PRACTICE) h += `<div class="tabs" role="group" aria-label="Practice mode"><button type="button" data-mode="adaptive" aria-pressed="${adaptive()}">Like the final</button><button type="button" data-mode="pick" aria-pressed="${!adaptive()}">Pick a level</button></div>`;
+    const r = lastRes && lastRes.key === resKey() ? lastRes : null;
+    if (adaptive()) {
+      const t = X.tasks[X.tasks.length - 1], n = X.tasks.length;
+      h += trailHTML();
+      if (X.next) {
+        h += `<div class="left"><b>Task ${n} is over:</b> ${t.ok ? 'your robot did it! ✓' : t.early ? 'you moved on. It counts as not done.' : 'not this time. ✗'}</div>`;
+        h += resultHTML(r, PRACTICE);
+        if (PRACTICE) h += howHTML(t.lv, t.v, !t.ok);
+        if (PRACTICE && X.adone) {
+          const est = R.score(doneTasks());
+          h += `<div class="score s${Math.round(est)}"><b>Practice level: ${est.toFixed(1)} out of 4</b><span>That is about where the real final would put you today. Practice the level ${Math.min(4, Math.floor(est) + 1)} tasks with "Pick a level" to move up.</span></div><div class="row"><button class="btn go" type="button" id="finAgain">Start a new practice run</button></div>`;
+        } else h += `<div class="row"><button class="btn go" type="button" id="finNext">Next task →</button></div>`;
+      } else {
+        const left = XCHECKS - t.checks.length;
+        h += `<div class="left">${PRACTICE ? 'Check as many times as you want. You get a tip after each check.' : `${left} of ${XCHECKS} checks left on this task.`} A check that scores 4 finishes the task. Run your program as many times as you want first.</div>`;
+        h += `<div class="row"><button class="btn go" type="button" id="finCheck" ${busy ? 'disabled' : ''}>${busy ? 'Checking…' : PRACTICE ? '✔ Check my program' : `✔ Check my program (uses 1 of ${left})`}</button>${t.lv > 1 ? '<button class="btn" type="button" id="finShuffle" title="Move the walls, lines or sign so you can test your program">🔀 Change the field</button>' : ''}</div>`;
+        h += resultHTML(r, PRACTICE);
+        h += `<div class="row"><button class="linkish" type="button" id="finMove">${sureMove ? 'Click again to move on. This task will count as not done.' : "I'm stuck: move on to the next task"}</button></div>`;
+      }
+      if (!PRACTICE) h += `<div class="row"><button class="linkish" type="button" id="finStop">${sureStop ? 'Click again to end the final now and get your code.' : 'Out of time? End the final now'}</button></div>`;
+    } else {
+      const lv = L.finalLv;
+      h += `<div class="tabs" role="group" aria-label="Levels">${[1, 2, 3, 4].map(k => { const b = bestPick(k); return `<button type="button" data-lv="${k}" aria-pressed="${k === lv}">Level ${k}${b === null ? '' : `<span class="badge b${b}">${b}</span>`}</button>`; }).join('')}</div>`;
+      h += `<div class="left">Version ${L.finalV - 6} of 3 for this level. Check as many times as you want.</div>`;
+      h += `<div class="row"><button class="btn go" type="button" id="finCheck" ${busy ? 'disabled' : ''}>${busy ? 'Checking…' : '✔ Check my program'}</button>${lv > 1 ? '<button class="btn" type="button" id="finShuffle" title="Move the walls, lines or sign so you can test your program">🔀 Change the field</button>' : ''}<button class="btn" type="button" id="finNewVer">New version</button></div>`;
+      h += resultHTML(r, true) + howHTML(lv, L.finalV, false);
     }
-    if (!PRACTICE) h += `<div class="row"><button class="btn" type="button" id="finDone">I'm finished: get my code</button></div>`;
-    else h += `<div class="left">Ready for the real final? Mr. Brown will give you the link.</div>`;
     box.innerHTML = h;
+    const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+    box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
     box.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => goLevel(+b.dataset.lv));
-    const c = $('finCheck'); if (c) c.onclick = doCheck;
-    const sh = $('finShuffle'); if (sh) sh.onclick = shuffleField;
-    const nv = $('finNewVer'); if (nv) nv.onclick = () => { X.pv[lv] = X.pv[lv] >= 9 ? 7 : X.pv[lv] + 1; save(); installLevels(); lastRes = null; setLevel(PFX + lv, true); render(); log('New practice version: the numbers changed. Read the task again.'); };
     box.querySelectorAll('[data-watch]').forEach(b => b.onclick = () => watch(r.runs[+b.dataset.watch]));
-    const d = $('finDone'); if (d) d.onclick = askFinish;
+    on('finCheck', doCheck); on('finShuffle', shuffleField);
+    on('finNext', () => { if (!busy) { undoReplay(); startTask(); } });
+    on('finAgain', () => { X.tasks = []; X.adone = false; X.next = false; X.seed = String(Math.random()); save(); startTask(); });
+    on('finMove', () => { if (busy) return; if (!sureMove) { sureMove = true; return render(); } endTask(curTask(), true); });
+    on('finStop', () => { if (busy) return; if (!sureStop) { sureStop = true; return render(); } finishExam(); });
+    on('finNewVer', () => { const lv = L.finalLv; X.pv[lv] = X.pv[lv] >= 9 ? 7 : X.pv[lv] + 1; save(); installPick(); lastRes = null; setLevel(PFX + lv, true); render(); log('New version: the numbers changed. Read the task again.'); });
   }
   function watch(rec) {
     if (!rec || busy) return;
@@ -327,17 +387,23 @@
     if (busy) return;
     undoReplay();
     if (lvl().id !== PFX + lv) switchLevel(PFX + lv);
-    X.cur = lv; save(); render();
+    X.plv = lv; save(); render();
+  }
+  function setMode(m) {
+    if (busy || m === X.mode) return;
+    undoReplay(); X.mode = m; save(); lastRes = null;
+    if (m === 'pick') { installPick(); switchLevel(PFX + (X.plv || 1)); }
+    else if (!X.tasks.length) { saveLevelProg(); startTask(); }
+    else { const t = X.tasks[X.tasks.length - 1]; install(TASK_ID, t.lv, t.v, `Task ${X.tasks.length}: Level ${t.lv}, ${R.LEVEL_NAMES[t.lv]}`); switchLevel(TASK_ID); }
+    render();
   }
   // practice the program on other fields (never the exact test fields)
   function shuffleField() {
     const L = cur(); if (!L || busy) return;
     undoReplay(); stopProgram(false);
     const p = R.V[L.finalLv][L.finalV], rnd = (a, b, s) => a + s * Math.floor(Math.random() * ((b - a) / s + 1));
-    if (L.finalLv === 2) {
-      const y = rnd(200, 750, 25); L.walls = l2Walls(y); L.wallY = y;
-      L.guides = p.kind === 'dist' ? [{ y: y - 20 - p.D, x1: -500, x2: 500, label: p.D + ' mm from the wall' }] : [];
-    } else if (L.finalLv === 3) {
+    if (L.finalLv === 2) { const y = rnd(200, 750, 25); L.walls = l2Walls(y); L.wallY = y; }
+    else if (L.finalLv === 3) {
       const n = rnd(3, 6, 1), ys = []; let y = -600 + rnd(0, 100, 25);
       for (let i = 0; i < n; i++) { ys.push(y); y += rnd(150, 300, 25); }
       L.floor = lineFloor(ys.filter(v => v <= 600));
@@ -355,11 +421,10 @@
     const b = ROBOT_BUILDS.find(x => x.name === 'Sensor bot'); if (!b) return;
     DEVICES = b.devices(); setRobotModel(null); devicesChanged();
   }
+  // open the current task or level without saving whatever program the page opened with over a regular level's program
   function enter() {
-    installLevels();
-    const lv = X.cur || 1;
-    // open the level without saving whatever program the page opened with over a regular level's program
-    setLevel(PFX + lv, true); restoreLevelProg(PFX + lv);
+    if (adaptive()) { if (!X.tasks.length) return startTask(); showTask(); restoreLevelProg(TASK_ID); }
+    else { installPick(); const id = PFX + (X.plv || 1); setLevel(id, true); restoreLevelProg(id); }
     render();
   }
 
@@ -367,8 +432,8 @@
   function startScreen() {
     render();
     overlay(`<h2 style="font-family:var(--display);font-size:28px;margin:0">Robotics Programming Final</h2>
-      <p>You will program the robot to do 4 tasks, Level 1 to Level 4. Each level is harder than the one before.</p>
-      <ul style="margin:0;padding-left:20px;line-height:1.5"><li>Run your program as many times as you want.</li><li>When it works, press <b>Check my program</b>. The check runs it on test fields that change (walls move, lines move). You get <b>${XCHECKS} checks per level</b>. Your best check counts.</li><li>You can do the levels in any order. Your score is the highest level your robot can do.</li><li>When you are done, press <b>I'm finished</b> and turn in your code.</li></ul>
+      <p>You will program the robot to do tasks, one at a time. The final changes to fit you: when your robot does a task, the next one is a level harder. When it doesn't, the next one is a level easier. It ends when it knows your level (0 to 4), usually after 4 to 8 tasks.</p>
+      <ul style="margin:0;padding-left:20px;line-height:1.5"><li>Run your program as many times as you want.</li><li>When it works, press <b>Check my program</b>. The check runs it on test fields that change (walls move, lines move, signs change). A check that scores <b>4</b> finishes the task. You get <b>${XCHECKS} checks per task</b>.</li><li>Stuck? You can move on to the next task. It counts as not done.</li><li>At the end you get a code. Turn it in.</li></ul>
       <div class="two"><label>Last name<input id="fLast" autocomplete="off"></label><label>First name<input id="fFirst" autocomplete="off"></label></div>
       <label>Class period<select id="fPer"><option value="">Choose…</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(p => `<option value="${p}">Period ${p}</option>`).join('')}</select></label>
       <p class="err" id="fErr"></p>
@@ -379,29 +444,21 @@
       if (!last || !first) return $('fErr').textContent = 'Type your last and first name.';
       if (!per) return $('fErr').textContent = 'Choose your class period.';
       const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
-      X = { name: `${last}, ${first}`.slice(0, 40), period: per, start: Date.now(), attempt: att, leaves: 0, lv: {}, items: [], cur: 1, done: false };
+      const name = `${last}, ${first}`.slice(0, 40), start = Date.now();
+      X = { name, period: per, start, attempt: att, leaves: 0, seed: name + '|' + start, tasks: [], done: false };
       save();
-      // a fresh robot and fresh programs for the final, even if someone used this computer before
-      for (let lv = 1; lv <= 4; lv++) delete LEVEL_PROGS[PFX + lv];
-      LS.set('rfs.levelprogs', LEVEL_PROGS);
+      // a fresh robot and a fresh program for the final, even if someone used this computer before
+      delete LEVEL_PROGS[TASK_ID]; LS.set('rfs.levelprogs', LEVEL_PROGS);
       overlay('');
-      enter(); loadXml(STARTER); sensorBot();
+      loadXml(STARTER); sensorBot(); startTask();
       log('The final has started. Your robot is the Sensor bot (Devices shows its parts). Good luck!');
     };
   }
-  function askFinish() {
-    const rows = [1, 2, 3, 4].map(k => { const b = best(k); return `<tr><td>Level ${k}: ${esc(R.LEVEL_NAMES[k])}</td><td>${b === null ? 'not checked' : b + ' out of 4'}</td></tr>`; }).join('');
-    overlay(`<h2 style="font-family:var(--display);font-size:26px;margin:0">Finish the final?</h2><table>${rows}</table>
-      <p>After you finish you can't check any more programs.</p>
-      <div class="row" style="display:flex;gap:8px"><button class="btn" type="button" id="fBack">Keep working</button><button class="btn primary" type="button" id="fFin">Yes, I'm finished</button></div>`);
-    $('fBack').onclick = () => overlay('');
-    $('fFin').onclick = () => { X.done = true; X.end = Date.now(); X.code = R.encode(X); save(); doneScreen(); };
-  }
   function doneScreen() {
-    const sc = R.score(X.items);
-    const rows = [1, 2, 3, 4].map(k => { const b = best(k); return `<tr><td>Level ${k}: ${esc(R.LEVEL_NAMES[k])}</td><td>${b === null ? 'not checked' : b + ' out of 4'}</td></tr>`; }).join('');
+    const sc = R.score(doneTasks());
+    const rows = doneTasks().map((t, i) => `<tr><td>Task ${i + 1}</td><td>Level ${t.lv}: ${esc(R.LEVEL_NAMES[t.lv])}</td><td>${t.ok ? '✓ done' : t.early ? '✗ moved on' : '✗ not done'}</td><td>best check ${t.best}/4</td></tr>`).join('');
     overlay(`<h2 style="font-family:var(--display);font-size:26px;margin:0">You're done, ${esc(X.name.split(', ')[1] || X.name)}!</h2>
-      <p>Your score: <span class="big">${sc.toFixed(1)}</span> out of 4</p><table>${rows}</table>
+      <p>Your level: <span class="big">${sc.toFixed(1)}</span> out of 4</p><table>${rows}</table>
       <p><b>Turn in this code</b> the way Mr. Brown tells you. Copy it exactly.</p>
       <div class="code" id="fCode">${X.code}</div>
       <div><button class="btn primary" type="button" id="fCopy">Copy the code</button></div>
@@ -412,9 +469,11 @@
   document.addEventListener('visibilitychange', () => { if (!PRACTICE && X && !X.done && document.hidden) { X.leaves = (X.leaves || 0) + 1; save(); } });
 
   if (PRACTICE) {
-    if (!X || !X.pv) { X = { pv: { 1: 7, 2: 7, 3: 7, 4: 7 }, lv: {}, cur: 1 }; save(); enter(); sensorBot(); log('Practice: your robot is the Sensor bot. Pick a level above.'); }
-    else enter();
-  } else if (!X) startScreen();
+    const fresh = !X || !Array.isArray(X.tasks);
+    if (fresh) { X = { mode: 'adaptive', tasks: [], seed: String(Math.random()), pv: { 1: 7, 2: 7, 3: 7, 4: 7 }, lv: {}, plv: 1 }; save(); }
+    enter();
+    if (fresh) { sensorBot(); log('Practice: your robot is the Sensor bot. "Like the final" moves you up and down levels. "Pick a level" lets you choose.'); }
+  } else if (!X || !Array.isArray(X.tasks)) { X = null; startScreen(); }
   else if (X.done) { enter(); doneScreen(); }
   else enter();
 })();
