@@ -4,7 +4,7 @@
                                         or "Pick a level" (choose a level, 3 practice versions each)
    Adaptive like the written final (Jason 2026-12-04): one task at a time from Level 2; a task the robot does
    (a check scores 4) moves up a level, one it doesn't moves down, until the 0-4 level is clear (RFINAL.finished).
-   Each check runs the student's program on test fields that change (walls move, lines move, the sign changes).
+   Each check runs the student's program on test fields that change (walls move, colors switch places, the sign changes).
    Only basic movement/control, the Bumper and the Color sensor (Jason 2026-12-04).
    Needs robot-final/tasks.js first. Uses the sim's own globals (LEVELS, testRun, WALLS, FLOOR ...). */
 (function () {
@@ -30,12 +30,12 @@
   /* ---------------- fields for each level ---------------- */
   const FIELD = [2000, 2000];
   const SIGN = [-100, -400, 200, 200];   // the color sign on level 4
-  const LINESETS = [[-450, -200, 50, 300, 550], [-550, -380, -100, 250], [-500, -350, -150, 50, 250, 450]];   // level 3 test patterns
-  const L4RUNS = [['a', 600, 850], ['b', 850, 550], ['b', 650, 900], ['a', 900, 650]];   // sign color, left wall x, right wall x
-  function lineFloor(ys) { return ys.map(y => ({ line: [[-350, y], [350, y]], width: 50, color: 'black' })); }
+  // Level 3: four color tiles in a row; the order changes each test run (each color sits in a new spot every run)
+  const ORDERS = [['red', 'green', 'blue', 'yellow'], ['yellow', 'blue', 'red', 'green'], ['blue', 'yellow', 'green', 'red']];
+  const TILE_Y = [-250, 50, 350, 650];   // room behind the first square to back up 400 mm
+  function tileFloor(order) { return order.map((c, i) => ({ rect: [-100, TILE_Y[i] - 100, 200, 200], color: c })); }
   function l2Walls(y) { return [{ x1: -500, y1: y, x2: 500, y2: y }]; }
-  const L3WALL = 920;   // the wall at the end of the count versions (its face is 20 mm closer)
-  function l3Walls(p) { return p.kind === 'count' ? [{ x1: -980, y1: L3WALL, x2: 980, y2: L3WALL }] : []; }
+  const L4RUNS = [['a', 600, 850], ['b', 850, 550], ['b', 650, 900], ['a', 900, 650]];   // sign color, left wall x, right wall x
   function l4Walls(L, Rx) { return [{ x1: -L, y1: -700, x2: -L, y2: 250 }, { x1: Rx, y1: -700, x2: Rx, y2: 250 }]; }
   function l4Floor(color) { return [{ rect: SIGN.slice(), color }]; }
   const signColor = (p, which) => which === 'a' ? p.a : p.b;
@@ -57,7 +57,7 @@
       return { ...base, start: [0, -700, 0], walls: l2Walls(y), floor: [], wallY: y,
         guides: [], task: 'Stop with the Bumper.' };
     }
-    if (lv === 3) return { ...base, start: [0, -850, 0], walls: l3Walls(p), floor: lineFloor(LINESETS[0]), lines: LINESETS[0].slice(), guides: [], task: 'Count.' };
+    if (lv === 3) return { ...base, start: [0, -850, 0], walls: [], floor: tileFloor(ORDERS[0]), guides: [], task: 'Find a color.' };
     return { ...base, start: [0, -800, 0], walls: l4Walls(700, 700), floor: l4Floor(p.a), sign: p.a, guides: [], task: 'Read the sign.' };
   }
   function stepsFor(lv, p) {
@@ -66,18 +66,14 @@
       steps: [`Drive forward ${p.A} mm.`, `Turn ${T(p.first)} 90 degrees.`, `Drive forward ${p.B} mm.`, `Turn ${T(other(p.first))} 90 degrees.`, `Drive forward ${p.C} mm.`, 'The robot must end on the green square.'] };
     if (lv === 2) return { goal: `Drive until {B1} (the Bumper) hits the wall. Then back up ${p.R} mm${p.turn ? ` and turn ${p.turn} 90 degrees` : ' and stop'}.`,
       steps: ['The wall moves! The test puts it in 3 different places, so let the Bumper tell you when you get there.', 'Drive forward until {B1} is pressed.', 'Stop driving right away (don\'t keep pushing the wall).', `Back up (drive reverse) ${p.R} mm.`, ...(p.turn ? [`Turn ${p.turn} 90 degrees.`] : [])] };
-    if (lv === 3) return p.kind === 'nth'
-      ? { goal: `Drive forward and stop on black line number ${p.N}.`,
-        steps: ['The lines move! The test uses 3 different line patterns.', 'Count each black line {COLOR} (the Color sensor) drives over. Use a variable.', `Stop when {COLOR} is on line ${p.N}.`] }
-      : { goal: 'Count the black lines on the way to the wall. Print how many there were.',
-        steps: ['The test uses 3 different line patterns. Each one has a different number of lines.', 'Drive forward. Add 1 to a variable each time {COLOR} (the Color sensor) drives over a black line.',
-          'Stop when {B1} (the Bumper) hits the wall.', 'Print the number of lines you counted.'] };
+    if (lv === 3) return { goal: `Drive forward until {COLOR} (the Color sensor) sees ${p.target}. Stop on the ${p.target} square. Then ${p.turn ? `turn ${p.turn} 90 degrees` : `back up ${p.R} mm`}.`,
+      steps: ['The colors switch places! The test runs 3 times, with the squares in a different order each time.', `Drive forward until {COLOR} detects ${p.target}.`, `Stop driving on the ${p.target} square.`, p.turn ? `Turn ${p.turn} 90 degrees.` : `Back up (drive reverse) ${p.R} mm.`] };
     return { goal: `Read the color sign. Turn the way it says. Drive until {B1} (the Bumper) hits the wall, then back up ${p.D} mm.`,
       steps: ['Drive forward until {COLOR} (the Color sensor) sees the sign (the colored square).', `${cap(p.a)} sign: turn ${p.aDir} 90 degrees. ${cap(p.b)} sign: turn ${other(p.aDir)} 90 degrees.`,
         'Drive toward the wall until {B1} is pressed. Stop right away.', `Back up (drive reverse) ${p.D} mm.`, 'The test runs 4 times. It changes the sign color and moves the side walls.'] };
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
-  const SETUP = (lv, p) => lv === 1 ? ['DT'] : lv === 2 ? ['DT', 'B1'] : lv === 3 ? (p.kind === 'nth' ? ['DT', 'COLOR'] : ['DT', 'COLOR', 'B1']) : ['DT', 'COLOR', 'B1'];
+  const SETUP = (lv, p) => lv === 1 ? ['DT'] : lv === 2 ? ['DT', 'B1'] : lv === 3 ? ['DT', 'COLOR'] : ['DT', 'COLOR', 'B1'];
 
   // put a level into the sim's level list under this id
   function install(id, lv, v, name) {
@@ -155,46 +151,38 @@
 
   async function check3(L, p) {
     if (!downColor()) return res(0, 'There is no Color sensor pointing down.', 'Open Devices. Add a Color sensor. Set it to point Down.');
-    if (p.kind === 'count' && !bumperFront()) return res(0, 'There is no Bumper on the front of the robot.', 'Open Devices. Add a Bumper on the front.');
-    let ok = 0, near = 0, printRight = 0, stopRight = 0, moved = 0, notes = [];
-    for (let k = 0; k < LINESETS.length; k++) {
-      const ys = LINESETS[k];
-      let touched = false;
-      const st = await run(`Line pattern ${k + 1} (${ys.length} lines)`, 40, [l3Walls(p), lineFloor(ys), L.start],
-        () => { if (p.kind === 'count' && L3WALL - 20 - W.y - hl() <= 6) touched = true; });
+    let ok = 0, stopOk = 0, moved = 0, notes = [];
+    for (let k = 0; k < ORDERS.length; k++) {
+      const order = ORDERS[k];
+      // the first time the robot stops driving forward: which color is the sensor on (or just reaching)?
+      let stopY = null, wrongStop = null, px = null, py = null, was = false, first = true;
+      const st = await run(`Color order ${k + 1}`, 30, [[], tileFloor(order), L.start], () => {
+        const a = W.rot * DEG, fwd = px === null ? 0 : (W.x - px) * Math.sin(a) + (W.y - py) * Math.cos(a); px = W.x; py = W.y;
+        const moving = fwd > 0.3;
+        if (was && !moving && first) {
+          first = false;
+          const s2 = mountWorld(downColor()), cs = [0, 8, 16].map(d => floorAt(s2.x + Math.sin(a) * d, s2.y + Math.cos(a) * d));
+          if (cs.includes(p.target) && Math.abs(norm(W.rot)) <= 5) stopY = W.y; else wrongStop = cs.find(c => c !== 'white') || 'white';
+        }
+        was = moving;
+      });
       if (st.noProgram) return nothing(st);
       moved = Math.max(moved, st.moved);
-      if (p.kind === 'nth') {
-        const s = mountWorld(downColor()), target = ys[p.N - 1], idx = ys.findIndex(y => Math.abs(s.y - y) <= 40);
-        const good = idx === p.N - 1 && st.still, close = Math.abs(s.y - target) <= 110 && st.still;
-        mark(st, good, idx >= 0 ? `stopped on line ${idx + 1}` : st.still ? 'stopped between lines' : 'never stopped');
-        if (good) ok++; if (close) near++;
-        if (!good) notes.push(idx >= 0 ? `On pattern ${k + 1} it stopped on line ${idx + 1}.` : st.still ? `On pattern ${k + 1} it stopped between lines.` : `On pattern ${k + 1} it never stopped.`);
-      } else {
-        const gap = L3WALL - 20 - W.y - hl();
-        const stopOk = st.still && touched && gap <= 40;
-        const nums = st.prints.map(t => parseFloat(t)).filter(n => isFinite(n));
-        const last = nums.length ? nums[nums.length - 1] : null, pr = last === ys.length;
-        mark(st, pr && stopOk, `${last === null ? 'printed no number' : 'printed ' + last}, ${ys.length} lines${stopOk ? '' : ', did not stop right'}`);
-        if (pr && stopOk) ok++; if (pr) printRight++; if (stopOk) stopRight++;
-        if (!pr) notes.push(`Pattern ${k + 1} has ${ys.length} lines. The robot ${last === null ? 'printed no number' : 'printed ' + last}.`);
-        else if (!stopOk) notes.push(`On pattern ${k + 1} the robot did not stop at the wall.`);
-      }
+      const h = norm(W.rot), stopped = stopY !== null;
+      const after = p.turn ? Math.abs(h - want(p.turn)) <= 12 && st.still : stopped && Math.abs((stopY - W.y) - p.R) <= 40 && Math.abs(h) <= 12 && st.still;
+      const good = stopped && after;
+      mark(st, good, !stopped ? (wrongStop ? (wrongStop === 'white' ? 'stopped before reaching a color' : `stopped on ${wrongStop}`) : `never stopped`) : after ? `stopped on ${p.target}, then ${p.turn ? 'turned ' + p.turn : 'backed up ' + Math.round(stopY - W.y) + ' mm'}` : `stopped on ${p.target}, but then ${p.turn ? 'did not turn ' + p.turn : 'backed up ' + Math.round(stopY - W.y) + ' mm'}`);
+      if (good) ok++; if (stopped) stopOk++;
+      if (!good) notes.push(!stopped ? `With order ${k + 1} the robot ${wrongStop ? (wrongStop === 'white' ? 'stopped before it reached a color' : 'stopped on ' + wrongStop) : 'never stopped'}.` : p.turn ? `With order ${k + 1} the robot stopped on ${p.target} but did not turn ${p.turn} 90 degrees.` : `With order ${k + 1} the robot stopped on ${p.target} but backed up ${Math.round(stopY - W.y)} mm instead of ${p.R} mm.`);
     }
     restoreField();
     if (moved < 20) return res(0, 'The robot did not move.', 'Check Devices. Then check that your blocks are under "when started".');
-    const said = `The test used 3 line patterns. The robot did the whole task ${ok} of 3 times.` + (notes.length ? ' ' + notes[0] : '');
+    const said = `The test ran 3 times with the colors in different places. The robot did the whole task ${ok} of 3 times.` + (notes.length ? ' ' + notes[0] : '');
     if (ok === 3) return res(4, said);
-    if (p.kind === 'nth') {
-      if (ok === 2 || near === 3) return res(3, said, `Stop as soon as the count reaches ${p.N}.`);
-      if (ok === 1) return res(2, said, 'A fixed distance only works for one pattern. Count the lines with a variable instead.');
-      return res(1, said, 'Each time the sensor sees black, add 1. Then wait until it sees white again before you count the next line.');
-    }
-    if (ok === 2 || printRight === 3) return res(3, said, 'Stop when the Bumper is pressed.');
-    if (printRight || stopRight === 3) return res(2, said, 'Add 1 each time the sensor sees black. Wait until it sees white again before counting the next line. Print the variable at the end.');
-    return res(1, said, 'Make a variable. Set it to 0. Add 1 for each black line. Print it at the end.');
+    if (ok === 2 || stopOk === 3) return res(3, said, stopOk === 3 ? (p.turn ? `After you stop, turn ${p.turn} 90 degrees.` : `After you stop, drive reverse ${p.R} mm.`) : 'Watch the test that failed and compare it with the others.');
+    if (ok || stopOk) return res(2, said, `A fixed "drive forward for ___ mm" only works for one order. Drive, then "wait until Color detects ${p.target}?", then stop.`);
+    return res(1, said, `Drive forward. Wait until the Color sensor detects ${p.target}. Stop driving.`);
   }
-
   async function check4(L, p) {
     if (!downColor()) return res(0, 'There is no Color sensor pointing down.', 'Open Devices. Add a Color sensor. Set it to point Down.');
     if (!bumperFront()) return res(0, 'There is no Bumper on the front of the robot.', 'Open Devices. Add a Bumper on the front.');
@@ -404,14 +392,12 @@
     const p = R.V[L.finalLv][L.finalV], rnd = (a, b, s) => a + s * Math.floor(Math.random() * ((b - a) / s + 1));
     if (L.finalLv === 2) { const y = rnd(200, 750, 25); L.walls = l2Walls(y); L.wallY = y; }
     else if (L.finalLv === 3) {
-      const n = rnd(3, 6, 1), ys = []; let y = -600 + rnd(0, 100, 25);
-      for (let i = 0; i < n; i++) { ys.push(y); y += rnd(150, 300, 25); }
-      L.floor = lineFloor(ys.filter(v => v <= 600));
+      const o = ['red', 'green', 'blue', 'yellow'].sort(() => Math.random() - 0.5); L.floor = tileFloor(o);
     } else if (L.finalLv === 4) {
       const color = Math.random() < 0.5 ? p.a : p.b; L.floor = l4Floor(color); L.walls = l4Walls(rnd(450, 950, 50), rnd(450, 950, 50)); L.sign = color;
     }
     restoreField(); newWorld(); draw();
-    log(L.finalLv === 2 ? 'The wall moved. Run your program again.' : L.finalLv === 3 ? 'New line pattern. Run your program again.' : `New field: ${L.sign} sign. Run your program again.`);
+    log(L.finalLv === 2 ? 'The wall moved. Run your program again.' : L.finalLv === 3 ? 'The colors switched places. Run your program again.' : `New field: ${L.sign} sign. Run your program again.`);
   }
   // put the robot back on the field the student sees before each run
   $('btnRun').addEventListener('click', () => { if (!busy) undoReplay(); }, true);
@@ -433,7 +419,7 @@
     render();
     overlay(`<h2 style="font-family:var(--display);font-size:28px;margin:0">Robotics Programming Final</h2>
       <p>You will program the robot to do tasks, one at a time. The final changes to fit you: when your robot does a task, the next one is a level harder. When it doesn't, the next one is a level easier. It ends when it knows your level (0 to 4), usually after 4 to 8 tasks.</p>
-      <ul style="margin:0;padding-left:20px;line-height:1.5"><li>Run your program as many times as you want.</li><li>When it works, press <b>Check my program</b>. The check runs it on test fields that change (walls move, lines move, signs change). A check that scores <b>4</b> finishes the task. You get <b>${XCHECKS} checks per task</b>.</li><li>Stuck? You can move on to the next task. It counts as not done.</li><li>At the end you get a code. Turn it in.</li></ul>
+      <ul style="margin:0;padding-left:20px;line-height:1.5"><li>Run your program as many times as you want.</li><li>When it works, press <b>Check my program</b>. The check runs it on test fields that change (walls move, colors switch places, signs change). A check that scores <b>4</b> finishes the task. You get <b>${XCHECKS} checks per task</b>.</li><li>Stuck? You can move on to the next task. It counts as not done.</li><li>At the end you get a code. Turn it in.</li></ul>
       <div class="two"><label>Last name<input id="fLast" autocomplete="off"></label><label>First name<input id="fFirst" autocomplete="off"></label></div>
       <label>Class period<select id="fPer"><option value="">Choose…</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(p => `<option value="${p}">Period ${p}</option>`).join('')}</select></label>
       <p class="err" id="fErr"></p>

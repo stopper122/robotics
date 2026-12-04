@@ -5,11 +5,11 @@
    say which version each student got. */
 (function (G) {
   'use strict';
-  const LEVEL_NAMES = { 1: 'Drive the route', 2: 'Stop with the Bumper', 3: 'Count with a variable', 4: 'Read the sign' };
+  const LEVEL_NAMES = { 1: 'Drive the route', 2: 'Stop with the Bumper', 3: 'Find a color', 4: 'Read the sign' };
   // Level 1: drive a route made of 3 straight parts. first = the first turn; the second turn is the other way.
   // Jason 2026-12-04: only basic movement/control, the Bumper (touch) and the Color sensor. No Distance sensor.
   // Level 2: drive until the Bumper hits a wall that moves, back up R mm, then (some versions) turn.
-  // Level 3: kind nth = stop on black line N (the lines move); kind count = count the lines until the Bumper hits the wall, print it.
+  // Level 3: drive until the Color sensor sees the target color, stop on it, then turn or back up R mm (the 4 colors switch places). No counting (Jason 2026-12-04).
   // Level 4: drive to a color sign, turn the way that color says, drive until the Bumper hits the side wall, back up D mm.
   const V = {
     1: {
@@ -23,9 +23,9 @@
       7: { kind: 'bump', R: 250, turn: 'right' }, 8: { kind: 'bump', R: 350 }, 9: { kind: 'bump', R: 350, turn: 'left' },
     },
     3: {
-      1: { kind: 'nth', N: 3 }, 2: { kind: 'count', stop: 'bump' }, 3: { kind: 'nth', N: 2 },
-      4: { kind: 'count', stop: 'bump' }, 5: { kind: 'nth', N: 4 }, 6: { kind: 'count', stop: 'bump' },
-      7: { kind: 'nth', N: 3 }, 8: { kind: 'count', stop: 'bump' }, 9: { kind: 'nth', N: 2 },
+      1: { target: 'red', turn: 'right' }, 2: { target: 'green', R: 300 }, 3: { target: 'blue', turn: 'left' },
+      4: { target: 'yellow', R: 200 }, 5: { target: 'green', turn: 'left' }, 6: { target: 'red', R: 400 },
+      7: { target: 'blue', turn: 'right' }, 8: { target: 'yellow', R: 250 }, 9: { target: 'red', turn: 'left' },
     },
     4: {
       1: { a: 'green', b: 'blue', aDir: 'left', D: 200 }, 2: { a: 'green', b: 'blue', aDir: 'right', D: 250 }, 3: { a: 'red', b: 'yellow', aDir: 'left', D: 150 },
@@ -39,7 +39,7 @@
     const p = V[lv] && V[lv][v]; if (!p) return '?';
     if (lv === 1) return `forward ${p.A}, turn ${p.first}, forward ${p.B}, turn ${other(p.first)}, forward ${p.C} mm`;
     if (lv === 2) return `drive till the Bumper hits, back up ${p.R} mm${p.turn ? ', turn ' + p.turn : ''}`;
-    if (lv === 3) return p.kind === 'nth' ? `stop on line ${p.N}` : 'count the lines until the Bumper hits the wall, print it';
+    if (lv === 3) return `stop on ${p.target}, then ${p.turn ? 'turn ' + p.turn : 'back up ' + p.R + ' mm'}`;
     return `${p.a} = ${p.aDir}, ${p.b} = ${other(p.aDir)}, bump the wall, back up ${p.D} mm`;
   }
 
@@ -80,9 +80,7 @@
   function howTo(lv, p) {
     if (lv === 1) return ['Use "drive forward for ___ mm" and "turn ___ for 90 degrees" blocks, one for each part of the route.', `Forward ${p.A}, turn ${p.first}, forward ${p.B}, turn ${other(p.first)}, forward ${p.C}.`, 'Why: the robot follows the steps in order, exactly. One wrong number or turn direction and it ends somewhere else.'];
     if (lv === 2) return ['"drive forward" (with no distance), then "wait until Bumper pressed?", then "stop driving".', `Then "drive reverse for ${p.R} mm"${p.turn ? ` and "turn ${p.turn} for 90 degrees"` : ''}.`, 'Why: the wall moves, so a fixed distance only works once. Waiting for the Bumper works wherever the wall is.'];
-    if (lv === 3) return p.kind === 'nth'
-      ? ['Make a variable called count. Set it to 0. Then "drive forward".', 'Repeat until count = ' + p.N + ': wait until the Color sensor sees a dark line (or brightness is low), change count by 1, and if count is still less than ' + p.N + ', wait until it sees white again.', '"stop driving".', 'Why: the lines move, so you have to count them. Waiting for white again stops one line from being counted twice.']
-      : ['Make a variable called count. Set it to 0. Then "drive forward".', 'Repeat until Bumper pressed: if the Color sensor sees a dark line, change count by 1, then wait until it sees white (or the Bumper is pressed).', '"stop driving", then "print count".', 'Why: every pattern has a different number of lines, so the program must count while it drives.'];
+    if (lv === 3) return [`"drive forward", then "wait until Color detects ${p.target}?", then "stop driving".`, p.turn ? `Then "turn ${p.turn} for 90 degrees".` : `Then "drive reverse for ${p.R} mm".`, 'Why: the colors switch places, so a fixed distance only works once. Waiting for the Color sensor works wherever the color is.'];
     return ['"drive forward", "wait until Color detects ' + p.a + '? or Color detects ' + p.b + '?", then "stop driving".', `if Color detects ${p.a}? then turn ${p.aDir} 90 degrees, else turn ${other(p.aDir)} 90 degrees.`, `"drive forward", "wait until Bumper pressed?", "stop driving", "drive reverse for ${p.D} mm".`, 'Why: the sign changes, so the robot has to decide with an if / else. The walls move, so it waits for the Bumper.'];
   }
 
