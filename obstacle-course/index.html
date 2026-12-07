@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="https://stopper122.github.io/pre-engineering/access/guard.js?v=1"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Obstacle Course Leaderboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="oc.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <span class="eyebrow">Engineering &amp; Robotics</span>
+      <h1>Obstacle Course Leaderboard</h1>
+    </div>
+    <div class="topbtns">
+      <span id="live" class="pill wait" role="status" aria-live="polite">Connecting…</span>
+      <button id="bigBtn" type="button" class="ghost" aria-pressed="false">Big screen</button>
+    </div>
+  </header>
+
+  <section class="panel controls" aria-label="Choose what to show">
+    <label class="field" id="compWrap" hidden>Competition
+      <select id="comp"></select>
+    </label>
+    <div class="field">Period
+      <div id="periods" class="chips" role="group" aria-label="Show period"></div>
+    </div>
+  </section>
+
+  <div id="archivedNote" class="note warn" hidden>This competition is finished (archived). Its scores do not change.</div>
+
+  <section class="panel bench" aria-live="polite">
+    <div>
+      <div class="eyebrow" id="benchLabel">Fastest time</div>
+      <div class="benchTime" id="benchTime">—</div>
+      <div class="muted" id="benchWho"></div>
+    </div>
+    <p class="live-note" id="liveNote"><b>Grades are LIVE.</b> They can go down when someone sets a faster time.</p>
+  </section>
+
+  <section class="panel">
+    <div class="tablewrap">
+      <table class="board" id="board">
+        <thead><tr>
+          <th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Best time</th>
+          <th scope="col">Tries</th><th scope="col">Grade <span class="muted small">(out of 4)</span></th>
+        </tr></thead>
+        <tbody id="rows"><tr><td colspan="5" class="muted">Loading scores…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="muted small" id="rankNote"></p>
+  </section>
+
+  <section class="panel" id="how">
+    <h2>How scoring works</h2>
+    <ol class="steps">
+      <li><b>Gate time:</b> the start and finish gates time your run.</li>
+      <li><b>Penalties:</b> seconds are added when the robot hits things.</li>
+      <li><b>Your time = gate time + penalty seconds.</b> Lower is better.</li>
+      <li><b>Your best run counts.</b> All your tries are saved.</li>
+    </ol>
+    <div class="pentable">
+      <div><b>+3 s</b><span>Bumped an obstacle</span></div>
+      <div><b>+5 s</b><span>Moved an obstacle</span></div>
+      <div><b>+7 s</b><span>Knocked an obstacle over</span></div>
+      <div><b>+15 s</b><span>Hand reset: a person touches or moves the robot. Start that challenge over.</span></div>
+    </div>
+    <ul class="rules">
+      <li>One hit gets <b>only the biggest</b> penalty. A bump that knocks it over = +7 s, not more.</li>
+      <li>Touching one obstacle the whole time counts <b>1 time</b>. Touching it again later counts again.</li>
+      <li>Hitting 2 obstacles = 2 penalties.</li>
+      <li>Garage walls are obstacles. The push block is not, while you push it.</li>
+      <li>No penalty for leaving the course edges.</li>
+      <li>Made a mistake on a challenge? <b>Fix it while the clock runs.</b> No extra penalty, but it costs time.</li>
+    </ul>
+    <h3>Your grade</h3>
+    <p class="formula">Grade = 4 × fastest time ÷ your best time</p>
+    <p>The fastest robot gets 4.00. If the fastest time is 60 seconds:</p>
+    <div class="examples">
+      <div><b>60 s</b><span>4.00</span></div><div><b>75 s</b><span>3.20</span></div>
+      <div><b>80 s</b><span>3.00</span></div><div><b>90 s</b><span>2.67</span></div>
+      <div><b>120 s</b><span>2.00</span></div>
+    </div>
+    <p class="muted small">"Did not finish" means you tried but have no finished run yet. "No tries yet" means you have not run.</p>
+  </section>
+
+  <section class="panel" id="course">
+    <h2>The 5 challenges</h2>
+    <ol class="challenges">
+      <li><h3>1. Slalom</h3><p>Go <b>LEFT</b> of C1, <b>RIGHT</b> of C2, <b>LEFT</b> of C3, <b>RIGHT</b> of C4.</p></li>
+      <li><h3>2. Orbit</h3><p>Drive <b>1 full circle</b> around the marked object. Go <b>counterclockwise</b> ↺ (the opposite way a clock turns).</p></li>
+      <li><h3>3. Push block</h3><p>Push the foam block <b>30 inches</b>. Leave it <b>all the way inside</b> the 14 × 14 inch target.</p></li>
+      <li><h3>4. Noodle slalom</h3><p>Drive from <b>right to left</b>. Pass <b>ABOVE</b> N1, <b>BELOW</b> N2, <b>ABOVE</b> N3, <b>BELOW</b> N4.</p>
+        <p class="muted small">"Above" means toward the top of the course map. The noodles get closer: 26, then 22, then 20 inches apart (center to center).</p></li>
+      <li><h3>5. Reverse garage</h3><p>Come in from the <b>left</b>. Face <b>left</b>. <b>Back up</b> all the way into the 20 × 20 inch garage. <b>Stop inside for 2 seconds.</b></p></li>
+    </ol>
+  </section>
+
+  <footer class="muted small">Scores update by themselves. You do not need to refresh.</footer>
+</div>
+
+<script type="module">
+import * as S from './scoring.js';
+import { connect, plain, COL } from './oc-firebase.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const params = new URLSearchParams(location.search);
+
+let comps = [], entrants = [], runs = [], compId = params.get('c') || '', period = params.get('period') || '';
+let runsUnsub = null, gotRuns = false;
+
+// Big screen (projector) mode
+function setBig(on) {
+  document.documentElement.classList.toggle('big', on);
+  $('bigBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+  $('bigBtn').textContent = on ? 'Normal size' : 'Big screen';
+  try { localStorage.setItem('oc.big', on ? '1' : ''); } catch (e) {}
+}
+setBig(params.has('big') || (() => { try { return localStorage.getItem('oc.big') === '1'; } catch (e) { return false; } })());
+$('bigBtn').onclick = () => setBig(!document.documentElement.classList.contains('big'));
+
+function live(text, cls) { const l = $('live'); l.textContent = text; l.className = 'pill ' + cls; }
+
+function pickDefaultComp() {
+  if (compId && comps.some(c => c.id === compId)) return;
+  const open = comps.filter(c => c.status !== 'archived');
+  const f = open.find(c => c.featured) || open[0] || comps[0];
+  compId = f ? f.id : '';
+}
+
+function renderComps() {
+  const sel = $('comp');
+  const open = comps.filter(c => c.status !== 'archived'), old = comps.filter(c => c.status === 'archived');
+  sel.innerHTML = '';
+  const add = (list, label) => {
+    if (!list.length) return;
+    const g = document.createElement('optgroup'); g.label = label;
+    for (const c of list) { const o = new Option(c.name, c.id); g.appendChild(o); }
+    sel.appendChild(g);
+  };
+  add(open, 'Now'); add(old, 'Finished (archived)');
+  sel.value = compId;
+  $('compWrap').hidden = comps.length < 2;
+}
+$('comp').onchange = () => { compId = $('comp').value; listenRuns(); render(); };
+
+function renderPeriods(list) {
+  const box = $('periods');
+  if (period && !list.includes(period)) period = '';
+  box.innerHTML = '';
+  for (const p of ['', ...list]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = p ? 'Period ' + p : 'All periods';
+    b.setAttribute('aria-pressed', p === period ? 'true' : 'false');
+    b.onclick = () => { period = p; render(); };
+    box.appendChild(b);
+  }
+}
+
+function render() {
+  const comp = comps.find(c => c.id === compId);
+  const archived = !!(comp && comp.status === 'archived');
+  $('archivedNote').hidden = !archived;
+  $('liveNote').hidden = archived;
+  if (!comp) {
+    $('rows').innerHTML = '<tr><td colspan="5" class="muted">No competition yet. Check back soon.</td></tr>';
+    renderPeriods([]); $('benchTime').textContent = '—'; $('benchWho').textContent = ''; return;
+  }
+  // Only teams that are shown, plus anyone who has a run in this competition.
+  const board = S.computeBoard(entrants, runs, { benchmark: comp.benchmark });
+  const periods = [...new Set(board.rows.map(r => S.periodKey(r.entrant.period)).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  renderPeriods(periods);
+
+  // Benchmark card
+  const byPeriod = board.mode === 'period';
+  let bench = null, label = 'Fastest time';
+  if (byPeriod) {
+    label = period ? 'Fastest time in period ' + period : 'Grades compare each period';
+    bench = period ? board.fastestByPeriod[period] : null;
+  } else bench = board.fastestAll;
+  $('benchLabel').textContent = label;
+  if (byPeriod && !period) {
+    $('benchTime').textContent = 'Pick a period';
+    $('benchWho').textContent = 'Each period has its own fastest time.';
+  } else if (bench == null) {
+    $('benchTime').textContent = 'Not yet';
+    $('benchWho').textContent = 'No finished runs yet, so grades are not ready.';
+  } else {
+    $('benchTime').textContent = S.fmtTime(bench);
+    const who = board.rows.filter(r => r.bestMs === bench && (!byPeriod || S.periodKey(r.entrant.period) === period)).map(r => r.entrant.alias);
+    $('benchWho').textContent = who.length ? 'by ' + who.join(', ') : '';
+  }
+
+  const shown = board.rows.filter(r => !period || S.periodKey(r.entrant.period) === period);
+  $('rankNote').textContent = byPeriod
+    ? 'Ranks and grades compare teams in the same period.'
+    : (period ? 'Ranks compare everyone in all periods.' : '');
+  if (!gotRuns) return;
+  if (!shown.length) { $('rows').innerHTML = '<tr><td colspan="5" class="muted">No names here yet.</td></tr>'; return; }
+  $('rows').innerHTML = shown.map(r => {
+    const name = esc(r.entrant.alias) + (period ? '' : (r.entrant.period ? ' <span class="per">P' + esc(r.entrant.period) + '</span>' : ''));
+    if (r.status === 'ranked') {
+      const pen = S.penaltySeconds(r.best);
+      return `<tr class="${r.rank === 1 ? 'first' : ''}">
+        <td class="rank">${r.tied ? 'T-' : ''}${r.rank}</td>
+        <td class="name">${name}</td>
+        <td class="time"><b>${S.fmtSec(r.bestMs)} s</b><span class="sub">gates ${S.fmtSec(r.best.gateMs)} + ${pen} s</span></td>
+        <td class="num">${r.attempts}</td>
+        <td class="grade"><b>${S.fmtGrade(r.grade)}</b><span class="sub">${archived ? 'final' : 'live'}</span></td></tr>`;
+    }
+    const st = r.status === 'dnf' ? 'Did not finish' : 'No tries yet';
+    return `<tr class="norank"><td class="rank">—</td><td class="name">${name}</td>
+      <td class="time muted">${st}</td><td class="num">${r.attempts}</td><td class="grade muted">—</td></tr>`;
+  }).join('');
+}
+
+function listenRuns() {
+  if (runsUnsub) runsUnsub();
+  runs = []; gotRuns = false;
+  if (!compId) { gotRuns = true; return; }
+  const { F, db } = window.OC;
+  runsUnsub = F.onSnapshot(F.collection(db, COL.comps, compId, COL.runs), { includeMetadataChanges: true }, snap => {
+    runs = snap.docs.map(plain); gotRuns = true;
+    live(snap.metadata.fromCache ? 'Reconnecting…' : 'Live: updates by itself', snap.metadata.fromCache ? 'wait' : 'ok');
+    render();
+  }, err => { live('Cannot load scores', 'err'); console.warn(err); });
+}
+
+try {
+  window.OC = await connect();
+  const { F, db } = window.OC;
+  F.onSnapshot(F.collection(db, COL.comps), snap => {
+    comps = snap.docs.map(plain).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const before = compId; pickDefaultComp(); renderComps();
+    if (before !== compId || !runsUnsub) listenRuns();
+    render();
+  }, err => { live('Cannot load scores', 'err'); $('rows').innerHTML = '<tr><td colspan="5">Scores are not available right now. Ask Mr. Brown.</td></tr>'; console.warn(err); });
+  F.onSnapshot(F.collection(db, COL.entrants), snap => {
+    entrants = snap.docs.map(plain); render();
+  }, err => console.warn(err));
+  addEventListener('offline', () => live('Offline', 'err'));
+  addEventListener('online', () => live('Reconnecting…', 'wait'));
+} catch (e) {
+  live('Cannot connect', 'err');
+  $('rows').innerHTML = '<tr><td colspan="5">Scores are not available right now. Ask Mr. Brown.</td></tr>';
+  console.warn(e);
+}
+</script>
+</body>
+</html>

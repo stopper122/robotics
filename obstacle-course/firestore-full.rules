@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function teacher() {
+      return signedIn() && exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.enabled == true;
+    }
+    match /teachers/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+    match /artifacts/brown-preengineering/public/data/inventory/{id} {
+      allow read: if signedIn();
+      allow write: if teacher();
+    }
+    match /artifacts/brown-preengineering/public/data/meta/{id} {
+      allow read, write: if teacher();
+    }
+    match /artifacts/brown-preengineering/public/data/requests/{id} {
+      allow get: if teacher() || (signedIn() && (!exists(/databases/$(database)/documents/artifacts/brown-preengineering/public/data/requests/$(id)) || resource.data.ownerUid == request.auth.uid));
+      allow list: if teacher() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if teacher() || (signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid','studentName','studentPeriod','projectName','expectedReturn','items','status','createdAt','requestTimestamp','notes'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.notes == ''
+        && request.resource.data.studentName is string && request.resource.data.studentName.size() > 0 && request.resource.data.studentName.size() <= 150
+        && request.resource.data.studentPeriod is string && request.resource.data.studentPeriod.size() <= 100
+        && request.resource.data.projectName is string && request.resource.data.projectName.size() > 0 && request.resource.data.projectName.size() <= 500
+        && request.resource.data.expectedReturn is string && request.resource.data.expectedReturn.size() <= 100
+        && request.resource.data.createdAt is string
+        && request.resource.data.requestTimestamp is string
+        && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 100);
+      allow update, delete: if teacher();
+    }
+      // ===== Obstacle course scoring (robotics site) — START =====
+    // Paste this whole block into the existing Firestore rules, just above the last two "}" lines.
+    // It adds new collections only (oc_...). It does not change any LabTrack rule.
+    // Anyone can READ the public leaderboard data (aliases, periods, times). Only enabled
+    // teachers (teachers/{uid} with enabled == true, the same check LabTrack uses) can WRITE.
+    // Private roster info (oc_private) can only be read or written by enabled teachers.
+    function ocTeacher() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.enabled == true;
+    }
+    function ocStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function ocCount(v) { return v is int && v >= 0 && v <= 99; }
+    function ocComp(d) {
+      return d.keys().hasOnly(['name', 'course', 'status', 'benchmark', 'featured', 'createdAt', 'updatedAt'])
+        && ocStr(d.name, 1, 80) && ocStr(d.course, 0, 300)
+        && d.status in ['active', 'archived']
+        && d.benchmark in ['all', 'period']
+        && d.featured is bool
+        && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    function ocEntrant(d) {
+      return d.keys().hasOnly(['alias', 'period', 'kind', 'hidden', 'createdAt', 'updatedAt'])
+        && ocStr(d.alias, 1, 40) && ocStr(d.period, 0, 20)
+        && d.kind in ['student', 'team'] && d.hidden is bool
+        && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    function ocRun(d) {
+      return d.keys().hasOnly(['entrantId', 'status', 'gateMs', 'bumped', 'moved', 'knocked', 'resets',
+                               'penaltySec', 'adjustedMs', 'recordedAt', 'updatedAt'])
+        && ocStr(d.entrantId, 1, 64)
+        && exists(/databases/$(database)/documents/oc_entrants/$(d.entrantId))
+        && ocCount(d.bumped) && ocCount(d.moved) && ocCount(d.knocked) && ocCount(d.resets)
+        && d.penaltySec == d.bumped * 3 + d.moved * 5 + d.knocked * 7 + d.resets * 15
+        && d.recordedAt is timestamp && d.updatedAt == request.time
+        && ((d.status == 'completed' && d.gateMs is int && d.gateMs > 0 && d.gateMs < 3600000
+              && d.adjustedMs == d.gateMs + d.penaltySec * 1000)
+          || (d.status == 'dnf' && d.gateMs == null && d.adjustedMs == null));
+    }
+    match /oc_competitions/{compId} {
+      allow read: if true;
+      allow create: if ocTeacher() && ocComp(request.resource.data);
+      allow update: if ocTeacher() && ocComp(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false; // archive old competitions instead of erasing them
+      match /runs/{runId} {
+        allow read: if true;
+        allow create: if ocTeacher() && ocRun(request.resource.data);
+        allow update: if ocTeacher() && ocRun(request.resource.data)
+          && request.resource.data.recordedAt == resource.data.recordedAt;
+        allow delete: if ocTeacher();
+      }
+    }
+    match /oc_entrants/{entrantId} {
+      allow read: if true;
+      allow create: if ocTeacher() && ocEntrant(request.resource.data);
+      allow update: if ocTeacher() && ocEntrant(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if ocTeacher();
+    }
+    match /oc_private/{entrantId} {
+      allow read, delete: if ocTeacher();
+      allow create, update: if ocTeacher()
+        && request.resource.data.keys().hasOnly(['names', 'studentIds', 'notes', 'updatedAt'])
+        && ocStr(request.resource.data.names, 0, 300)
+        && ocStr(request.resource.data.studentIds, 0, 300)
+        && ocStr(request.resource.data.notes, 0, 1000)
+        && request.resource.data.updatedAt == request.time;
+    }
+    // ===== Obstacle course scoring — END =====
+  }
+}

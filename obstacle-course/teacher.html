@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Obstacle Course: Teacher Scoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="oc.css">
+<style>
+.wrap{max-width:1200px}
+
+.bar{background:var(--bg);padding:8px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-bottom:2px solid var(--line)}
+@media (min-width:900px) and (min-height:700px){.bar{position:sticky;top:0;z-index:5}}
+.bar .left{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar select{min-width:0;max-width:100%;font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.who{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+@media (max-width:560px){.who{grid-template-columns:1fr}}
+.who select{font-size:1.15rem;font-weight:700;min-height:54px}
+.whocard{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.stat{border:2px solid var(--line);border-radius:12px;padding:8px 10px}
+.stat b{display:block;font-family:var(--display);font-size:1.35rem}
+.stat span{font-size:.8rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.penbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:1100px){.penbtns{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.penbtn{position:relative;min-height:120px;font-size:1.25rem;line-height:1.2;border-radius:18px;display:grid;place-items:center;text-align:center;padding:12px;touch-action:manipulation;user-select:none}
+.penbtn .s{display:block;font-family:var(--display);font-size:1.9rem}
+.penbtn .n{position:absolute;top:8px;right:10px;min-width:2.1em;height:2.1em;border-radius:999px;background:var(--surface);color:var(--ink);display:grid;place-items:center;font-size:1rem;border:2px solid currentColor}
+.penbtn.bumped{background:#2563eb;border-color:#1e4fc0;color:#fff}
+.penbtn.moved{background:#c2410c;border-color:#9a3412;color:#fff}
+.penbtn.knocked{background:#b91c1c;border-color:#7f1d1d;color:#fff}
+.penbtn.resets{background:#6d28d9;border-color:#4c1d95;color:#fff}
+.penbtn:active{transform:scale(.97)}
+.upgrade{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.upgrade button{min-height:52px;font-size:1.05rem}
+.evlist{display:flex;flex-wrap:wrap;gap:6px;max-height:9.5em;overflow:auto}
+.ev{display:inline-flex;align-items:center;gap:4px;border:2px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-size:.9rem;font-weight:700}
+.ev button{padding:2px 8px;font-size:.8rem;border-radius:999px;min-height:30px}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.counter{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:8px;border:2px solid var(--line);border-radius:12px;padding:6px 8px}
+.counter button{min-width:48px;min-height:44px;font-size:1.3rem;padding:0}
+.counter output{font-family:var(--display);font-size:1.4rem;min-width:1.6em;text-align:center}
+.timein{font-size:2rem;font-weight:700;min-height:70px;width:100%;font-family:var(--display);letter-spacing:.02em}
+.timein.bad{border-color:var(--err)}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.sum .stat.big{border-color:var(--accent);background:var(--accent-soft)}
+.sum .stat.big b{font-size:1.9rem}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.actions button{min-height:60px;font-size:1.15rem;padding:10px 20px}
+button.go{background:var(--ok);border-color:var(--ok);color:#fff}
+button.danger{background:var(--err);border-color:var(--err);color:#fff}
+button.warnb{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+#saveState{font-size:1.05rem;padding:10px 14px}
+#saveState:empty{display:none}
+.tbl td,.tbl th{font-size:.95rem;padding:8px 6px}
+.tbl tr.best td{background:var(--ok-soft)}
+.tbl td.act{white-space:nowrap}
+.tbl td.act button{padding:6px 10px;font-size:.85rem;min-height:38px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end}
+.priv{border:2px dashed var(--warn);border-radius:12px;padding:10px;display:grid;gap:8px}
+dialog{border:none;border-radius:18px;padding:0;max-width:min(640px,94vw);width:100%;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog .in{padding:20px;display:grid;gap:12px}
+.signin{max-width:460px;margin:8vh auto 0}
+.kbd{font-size:.8rem;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section id="loading" class="panel signin"><p>Connecting…</p></section>
+
+  <section id="signin" class="panel signin" hidden>
+    <span class="eyebrow">Teacher only</span>
+    <h1>Obstacle Course Scoring</h1>
+    <p>Sign in with your <b>LabTrack instructor email and password</b>.</p>
+    <label class="field">Email <input id="email" type="email" autocomplete="username"></label>
+    <label class="field">Password <input id="pw" type="password" autocomplete="current-password"></label>
+    <button id="signinBtn" type="button">Sign in</button>
+    <p id="signinErr" class="note err" hidden></p>
+  </section>
+
+  <div id="app" hidden>
+    <div class="bar">
+      <div class="left">
+        <h2>Obstacle Course</h2>
+        <select id="comp" aria-label="Competition"></select>
+        <span id="conn" class="pill wait">Connecting…</span>
+      </div>
+      <div class="left">
+        <span class="small muted" id="whoami"></span>
+        <button id="signout" type="button" class="ghost">Sign out</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" style="margin:12px 0">
+      <button role="tab" data-tab="score" aria-selected="true">Score a run</button>
+      <button role="tab" data-tab="board">Leaderboard</button>
+      <button role="tab" data-tab="runs">All runs</button>
+      <button role="tab" data-tab="roster">Students &amp; teams</button>
+      <button role="tab" data-tab="comps">Competitions</button>
+      <button role="tab" data-tab="export">Export</button>
+    </nav>
+    <div id="archivedWarn" class="note warn" hidden style="margin-bottom:12px">This competition is archived. Unarchive it on the Competitions tab to add runs.</div>
+
+    <!-- SCORE A RUN -->
+    <section id="tab-score" class="tab" style="display:grid;gap:16px">
+      <div class="panel">
+        <h3>1. Who is running?</h3>
+        <div class="who">
+          <label class="field">Period <select id="scPeriod"></select></label>
+          <label class="field">Student / team <select id="scWho"></select></label>
+        </div>
+        <div id="whoCard" class="whocard"></div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+          <h3>2. Penalties (tap during the run)</h3>
+          <span class="kbd">Keys: 1 bump · 2 moved · 3 knocked · 4 reset · U undo</span>
+        </div>
+        <div class="penbtns" id="penBtns"></div>
+        <div class="upgrade">
+          <span id="upLabel" class="muted">Last hit got worse?</span>
+          <button type="button" id="upMoved" class="warnb">Last hit → Moved (+5)</button>
+          <button type="button" id="upKnocked" class="warnb">Last hit → Knocked over (+7)</button>
+          <button type="button" id="undo" class="ghost">↶ Undo last</button>
+        </div>
+        <div>
+          <div class="small muted" style="margin-bottom:4px">Penalties so far (newest last). Tap ↑ to upgrade one hit.</div>
+          <div class="evlist" id="evList"></div>
+        </div>
+        <details>
+          <summary class="small" style="cursor:pointer;font-weight:700">Fix a count (− / +)</summary>
+          <div class="counts" id="counts" style="margin-top:8px"></div>
+        </details>
+      </div>
+
+      <div class="panel">
+        <h3>3. Gate time</h3>
+        <input id="gate" class="timein" inputmode="decimal" autocomplete="off" placeholder="52.36 or 1:12.36" aria-describedby="gateMsg">
+        <div id="gateMsg" class="small muted">Type the time from the gates. Seconds (52.36) or minutes:seconds (1:12.36).</div>
+        <div class="sum" id="sum"></div>
+        <div id="preview" class="small"></div>
+        <div class="actions">
+          <button type="button" id="saveRun" class="go">✓ Save finished run</button>
+          <button type="button" id="saveDnf" class="warnb">Save as Did not finish</button>
+          <button type="button" id="clearRun" class="ghost">Clear / start over</button>
+        </div>
+        <div id="saveState" class="note" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD -->
+    <section id="tab-board" class="tab panel" hidden>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
+        <h3 id="tbBench"></h3>
+        <label class="field" style="grid-auto-flow:column;align-items:center">Period <select id="tbPeriod"></select></label>
+      </div>
+      <p class="small muted" id="tbMode"></p>
+      <div class="tablewrap"><table class="tbl"><thead><tr><th>Rank</th><th>Alias</th><th>Private name</th><th>Period</th><th>Best adjusted</th><th>Gate + penalties</th><th>Knocked (best)</th><th>Tries</th><th>Grade</th></tr></thead><tbody id="tbRows"></tbody></table></div>
+    </section>
+
+    <!-- ALL RUNS -->
+    <section id="tab-runs" class="tab panel" hidden>
+      <div id="rnState" class="note" hidden role="status" aria-live="polite"></div>
+      <div class="form">
+        <label class="field">Period <select id="rnPeriod"></select></label>
+        <label class="field">Student / team <select id="rnWho"></select></label>
+      </div>
+      <div class="tablewrap"><table class="tbl"><thead><tr><th>Date / time</th><th>Alias</th><th>Result</th><th>Gate</th><th>B</th><th>M</th><th>K</th><th>R</th><th>Pen. s</th><th>Adjusted</th><th></th></tr></thead><tbody id="rnRows"></tbody></table></div>
+      <p class="small muted">Green row = that student/team's best run. B bumped, M moved, K knocked over, R hand resets.</p>
+    </section>
+
+    <!-- ROSTER -->
+    <section id="tab-roster" class="tab" hidden style="display:grid;gap:16px">
+      <div class="panel">
+        <h3 id="rfTitle">Add a student or team</h3>
+        <div class="form">
+          <label class="field">Public name / alias (students see this) <input id="rfAlias" maxlength="40"></label>
+          <label class="field">Period <input id="rfPeriod" maxlength="20" placeholder="e.g. 3"></label>
+          <label class="field">Type <select id="rfKind"><option value="team">Team</option><option value="student">Student</option></select></label>
+        </div>
+        <div class="priv">
+          <b>Private (teacher only, never on the student page)</b>
+          <div class="form">
+            <label class="field">Real name(s) <input id="rfNames" maxlength="300"></label>
+            <label class="field">Student ID(s) <input id="rfIds" maxlength="300"></label>
+          </div>
+          <label class="field">Notes <textarea id="rfNotes" rows="2" maxlength="1000"></textarea></label>
+        </div>
+        <div class="actions">
+          <button type="button" id="rfSave" class="go">Save</button>
+          <button type="button" id="rfCancel" class="ghost" hidden>Cancel edit</button>
+        </div>
+        <div id="rfState" class="note" hidden></div>
+      </div>
+      <div class="panel">
+        <label class="field" style="max-width:260px">Show period <select id="roPeriod"></select></label>
+        <div class="tablewrap"><table class="tbl"><thead><tr><th>Alias</th><th>Period</th><th>Type</th><th>Private name(s)</th><th>Student ID(s)</th><th>On board</th><th></th></tr></thead><tbody id="roRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- COMPETITIONS -->
+    <section id="tab-comps" class="tab" hidden style="display:grid;gap:16px">
+      <div class="panel">
+        <h3>This competition</h3>
+        <div class="form">
+          <label class="field">Name <input id="cpName" maxlength="80"></label>
+          <label class="field">Course version / notes <input id="cpCourse" maxlength="300"></label>
+        </div>
+        <fieldset style="border:2px solid var(--line);border-radius:12px;display:grid;gap:6px">
+          <legend><b>Grade benchmark</b></legend>
+          <label><input type="radio" name="bench" value="all"> Fastest time in the <b>whole competition</b> (default)</label>
+          <label><input type="radio" name="bench" value="period"> Fastest time <b>in each period</b> (compare within periods)</label>
+        </fieldset>
+        <div class="actions">
+          <button type="button" id="cpSave" class="go">Save changes</button>
+          <button type="button" id="cpFeature" class="ghost">Show first on student page</button>
+          <button type="button" id="cpArchive" class="warnb">Archive</button>
+        </div>
+        <div id="cpState" class="note" hidden></div>
+      </div>
+      <div class="panel">
+        <h3>Start a new competition or course version</h3>
+        <p class="small muted">Runs from different layouts stay separate. Old competitions are archived, never erased.</p>
+        <div class="form">
+          <label class="field">Name <input id="ncName" maxlength="80" placeholder="Obstacle Course – Fall"></label>
+          <label class="field">Course version / notes <input id="ncCourse" maxlength="300" placeholder="Course v1: slalom, orbit, push, noodles, garage"></label>
+          <button type="button" id="ncCreate">Create</button>
+        </div>
+        <div id="ncState" class="note" hidden></div>
+      </div>
+      <div class="panel">
+        <h3>All competitions</h3>
+        <div class="tablewrap"><table class="tbl"><thead><tr><th>Name</th><th>Course</th><th>Status</th><th>Benchmark</th><th>Runs</th><th></th></tr></thead><tbody id="cpRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- EXPORT -->
+    <section id="tab-export" class="tab panel" hidden>
+      <h3>Download CSV files</h3>
+      <p class="small muted">These files include private names and student IDs. Keep them private.</p>
+      <div class="actions">
+        <button type="button" id="exBoard">Leaderboard and grades (this competition)</button>
+        <button type="button" id="exRuns">All attempts (this competition)</button>
+        <button type="button" id="exRunsAll" class="ghost">All attempts (every competition)</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
+
+<script type="module">
+import * as S from './scoring.js';
+import { connect, plain, COL } from './oc-firebase.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const byAlias = (a, b) => String(a.alias || '').localeCompare(String(b.alias || ''), undefined, { numeric: true, sensitivity: 'base' });
+const numSort = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+const LS = { comp: 'oc.teacher.comp', period: 'oc.teacher.period' };
+
+let OC, F, db, auth;
+let comps = [], entrants = [], priv = {}, runsByComp = {}, compId = '';
+let unsubs = [], runUnsubs = {};
+let pending = 0;
+
+/* ---------------- sign in ---------------- */
+function show(view) { for (const v of ['loading', 'signin', 'app']) $(v).hidden = v !== view; }
+function signinErr(t) { $('signinErr').hidden = !t; $('signinErr').textContent = t || ''; }
+$('signinBtn').onclick = async () => {
+  signinErr('');
+  $('signinBtn').disabled = true;
+  try {
+    await F.setPersistence(auth, F.browserLocalPersistence);
+    await F.signInWithEmailAndPassword(auth, $('email').value.trim(), $('pw').value);
+  } catch (e) { signinErr('Sign-in failed: ' + (e.code || e.message)); }
+  $('signinBtn').disabled = false;
+};
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('signinBtn').click(); });
+$('signout').onclick = async () => {
+  if (pending && !confirm('A save is still waiting. Sign out anyway? It may not be saved.')) return;
+  await F.signOut(auth);
+};
+
+async function isTeacher(user) {
+  if (!user || user.isAnonymous) return false;
+  const m = await F.getDoc(F.doc(db, 'teachers', user.uid));
+  return m.exists() && m.data().enabled === true;
+}
+
+function stopListening() { unsubs.forEach(u => u()); unsubs = []; Object.values(runUnsubs).forEach(u => u()); runUnsubs = {}; }
+
+/* ---------------- connection + save status ---------------- */
+function conn(text, cls) { const c = $('conn'); c.textContent = text; c.className = 'pill ' + cls; }
+addEventListener('offline', () => conn('Offline', 'err'));
+addEventListener('online', () => conn('Reconnecting…', 'wait'));
+addEventListener('beforeunload', e => { if (pending) { e.preventDefault(); e.returnValue = ''; } });
+
+// Runs a write and reports honestly: "Saving…", then "Saved" only after the server confirms.
+// If the server has not confirmed after a few seconds we say it is NOT saved yet.
+function track(promise, box, okText) {
+  pending++;
+  const set = (t, cls) => { box.hidden = false; box.className = 'note ' + cls; box.textContent = t; };
+  set('Saving…', 'warn');
+  const slow = setTimeout(() => set(navigator.onLine
+    ? 'Still saving… NOT saved yet. Keep this page open.'
+    : 'Offline: NOT saved yet. Keep this page open. It will save when the internet comes back.', 'warn'), 4000);
+  return promise.then(r => {
+    clearTimeout(slow); pending--;
+    set(okText + ' (' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ')', 'ok');
+    return r;
+  }, e => {
+    clearTimeout(slow); pending--;
+    const why = e && e.code === 'permission-denied' ? 'not allowed (is this account an enabled teacher, and are the rules published?)' : (e && (e.code || e.message)) || 'unknown error';
+    set('Save FAILED: ' + why + '. Nothing was saved.', 'err');
+    throw e;
+  });
+}
+
+/* ---------------- data ---------------- */
+function listenAll() {
+  stopListening();
+  unsubs.push(F.onSnapshot(F.collection(db, COL.comps), { includeMetadataChanges: true }, snap => {
+    conn(snap.metadata.fromCache ? 'Reconnecting…' : 'Online', snap.metadata.fromCache ? 'wait' : 'ok');
+    comps = snap.docs.map(plain).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    for (const c of comps) if (!runUnsubs[c.id]) listenRuns(c.id);
+    if (!comps.some(c => c.id === compId)) {
+      let saved = ''; try { saved = localStorage.getItem(LS.comp) || ''; } catch (e) {}
+      const open = comps.filter(c => c.status !== 'archived');
+      compId = (comps.find(c => c.id === saved) || open.find(c => c.featured) || open[0] || comps[0] || {}).id || '';
+    }
+    renderAll();
+  }, err => conn('Error: ' + err.code, 'err')));
+  unsubs.push(F.onSnapshot(F.collection(db, COL.entrants), snap => { entrants = snap.docs.map(plain); renderAll(); }, err => conn('Error: ' + err.code, 'err')));
+  unsubs.push(F.onSnapshot(F.collection(db, COL.priv), snap => {
+    priv = {}; snap.docs.forEach(d => { priv[d.id] = plain(d); }); renderAll();
+  }, err => conn('Error: ' + err.code, 'err')));
+}
+function listenRuns(id) {
+  runUnsubs[id] = F.onSnapshot(F.collection(db, COL.comps, id, COL.runs), snap => {
+    runsByComp[id] = snap.docs.map(plain); renderAll();
+  }, err => conn('Error: ' + err.code, 'err'));
+}
+const comp = () => comps.find(c => c.id === compId);
+const runs = () => runsByComp[compId] || [];
+const board = () => S.computeBoard(entrants, runs(), { benchmark: (comp() || {}).benchmark });
+const entById = id => entrants.find(e => e.id === id);
+const periodsOf = list => [...new Set(list.map(e => S.periodKey(e.period)).filter(Boolean))].sort(numSort);
+
+function fillPeriodSelect(sel, keep) {
+  const v = keep != null ? keep : sel.value;
+  const ps = periodsOf(entrants);
+  sel.innerHTML = '<option value="">All periods</option>' + ps.map(p => `<option value="${esc(p)}">Period ${esc(p)}</option>`).join('');
+  sel.value = ps.includes(v) ? v : '';
+}
+
+/* ---------------- render ---------------- */
+function renderAll() {
+  const sel = $('comp');
+  sel.innerHTML = comps.length ? '' : '<option value="">No competition yet</option>';
+  const open = comps.filter(c => c.status !== 'archived'), old = comps.filter(c => c.status === 'archived');
+  for (const [list, label] of [[open, 'Active'], [old, 'Archived']]) {
+    if (!list.length) continue;
+    const g = document.createElement('optgroup'); g.label = label;
+    list.forEach(c => g.appendChild(new Option(c.name + (c.featured ? ' ★' : ''), c.id)));
+    sel.appendChild(g);
+  }
+  sel.value = compId;
+  $('archivedWarn').hidden = !(comp() && comp().status === 'archived');
+  renderScore(); renderBoard(); renderRuns(); renderRoster(); renderComps();
+}
+$('comp').onchange = () => {
+  compId = $('comp').value; try { localStorage.setItem(LS.comp, compId); } catch (e) {}
+  renderAll();
+};
+
+// Tabs
+document.querySelectorAll('[role=tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[role=tab]').forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+  document.querySelectorAll('.tab').forEach(t => t.hidden = t.id !== 'tab-' + b.dataset.tab);
+});
+
+/* ---------- Score a run ---------- */
+let draft = newDraft();
+function newDraft() { return { runId: null, events: [], saving: false }; }
+function draftCounts() { return S.countsFromEvents(draft.events); }
+
+function renderScore() {
+  // who
+  let keepP = ''; try { keepP = localStorage.getItem(LS.period) || ''; } catch (e) {}
+  fillPeriodSelect($('scPeriod'), $('scPeriod').options.length ? $('scPeriod').value : keepP);
+  const p = $('scPeriod').value, cur = $('scWho').value;
+  const list = entrants.filter(e => !e.hidden && (!p || S.periodKey(e.period) === p)).sort(byAlias);
+  $('scWho').innerHTML = '<option value="">— choose —</option>' + list.map(e =>
+    `<option value="${esc(e.id)}">${esc(e.alias)}${p ? '' : ' (P' + esc(e.period || '?') + ')'}${priv[e.id] && priv[e.id].names ? ' · ' + esc(priv[e.id].names) : ''}</option>`).join('');
+  $('scWho').value = list.some(e => e.id === cur) ? cur : '';
+  renderWhoCard(); renderPenalties(); renderSummary();
+}
+$('scPeriod').onchange = () => { try { localStorage.setItem(LS.period, $('scPeriod').value); } catch (e) {} renderScore(); };
+$('scWho').onchange = () => { renderWhoCard(); renderSummary(); };
+
+function renderWhoCard() {
+  const id = $('scWho').value;
+  if (!id) { $('whoCard').innerHTML = '<p class="muted">Pick who is running.</p>'; return; }
+  const r = board().rows.find(x => x.entrant.id === id);
+  const stat = (v, l) => `<div class="stat"><span>${l}</span><b>${v}</b></div>`;
+  $('whoCard').innerHTML = !r ? '' :
+    stat(r.bestMs != null ? S.fmtSec(r.bestMs) + ' s' : (r.status === 'dnf' ? 'DNF only' : 'No tries'), 'Best') +
+    stat(S.fmtGrade(r.grade), 'Grade (live)') +
+    stat(r.rank ? (r.tied ? 'T-' : '') + r.rank : '—', 'Rank') +
+    stat(r.attempts, 'Tries');
+}
+
+function renderPenalties() {
+  const c = draftCounts();
+  $('penBtns').innerHTML = S.PENALTIES.map((p, i) =>
+    `<button type="button" class="penbtn ${p.key}" data-pen="${p.key}"><span class="n" aria-label="count">${c[p.key]}</span><span><span class="s">+${p.sec} s</span>${p.label}</span></button>`).join('');
+  $('penBtns').querySelectorAll('[data-pen]').forEach(b => b.onclick = () => edit(S.addEvent(draft.events, b.dataset.pen)));
+  const up = S.lastUpgradable(draft.events);
+  $('upMoved').disabled = !up || up.type !== 'bumped';
+  $('upKnocked').disabled = !up;
+  $('upLabel').textContent = up ? `Last hit is "${S.PENALTIES.find(p => p.key === up.type).short}". Got worse?` : 'Last hit got worse?';
+  $('undo').disabled = !draft.events.length;
+  $('evList').innerHTML = draft.events.length ? draft.events.map((e, i) => {
+    const p = S.PENALTIES.find(x => x.key === e.type);
+    const ups = e.type === 'bumped' ? ['moved', 'knocked'] : e.type === 'moved' ? ['knocked'] : [];
+    return `<span class="ev">${i + 1}. ${p.short} +${p.sec}${ups.map(u => ` <button type="button" class="ghost" data-up="${e.id}" data-to="${u}">↑ ${u === 'moved' ? 'Moved' : 'Knocked'}</button>`).join('')}</span>`;
+  }).join('') : '<span class="muted small">None yet.</span>';
+  $('evList').querySelectorAll('[data-up]').forEach(b => b.onclick = () => edit(S.upgradeEvent(draft.events, b.dataset.up, b.dataset.to)));
+  $('counts').innerHTML = S.PENALTIES.map(p =>
+    `<div class="counter"><span>${p.short}</span><button type="button" class="ghost" data-c="${p.key}" data-d="-1" aria-label="${p.short} minus 1">−</button><output>${c[p.key]}</output><button type="button" class="ghost" data-c="${p.key}" data-d="1" aria-label="${p.short} plus 1">+</button></div>`).join('');
+  $('counts').querySelectorAll('[data-c]').forEach(b => b.onclick = () => edit(S.changeCount(draft.events, b.dataset.c, Number(b.dataset.d))));
+}
+function edit(events) {
+  if (draft.saving) return;
+  draft.events = events; clearSaveMsg(); renderPenalties(); renderSummary();
+}
+$('upMoved').onclick = () => { const u = S.lastUpgradable(draft.events); if (u) edit(S.upgradeEvent(draft.events, u.id, 'moved')); };
+$('upKnocked').onclick = () => { const u = S.lastUpgradable(draft.events); if (u) edit(S.upgradeEvent(draft.events, u.id, 'knocked')); };
+$('undo').onclick = () => edit(S.undoLast(draft.events));
+$('gate').addEventListener('input', () => { clearSaveMsg(); renderSummary(); });
+function clearSaveMsg() { const b = $('saveState'); if (!draft.saving && b.classList.contains('ok')) { b.textContent = ''; b.className = 'note'; } }
+
+addEventListener('keydown', e => {
+  if ($('tab-score').hidden || $('app').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)) return;
+  if ($('dlg').open) return;
+  const map = { '1': 'bumped', '2': 'moved', '3': 'knocked', '4': 'resets' };
+  if (map[e.key]) { edit(S.addEvent(draft.events, map[e.key])); e.preventDefault(); }
+  else if (e.key === 'u' || e.key === 'U') { edit(S.undoLast(draft.events)); e.preventDefault(); }
+});
+
+function renderSummary() {
+  const c = draftCounts(), pen = S.penaltySeconds(c);
+  const t = $('gate').value.trim() ? S.parseTime($('gate').value) : null;
+  $('gate').classList.toggle('bad', !!(t && t.error));
+  $('gateMsg').textContent = t && t.error ? t.error : (t ? '= ' + S.fmtTime(t.ms) : 'Type the time from the gates. Seconds (52.36) or minutes:seconds (1:12.36).');
+  $('gateMsg').className = 'small ' + (t && t.error ? '' : 'muted');
+  $('gateMsg').style.color = t && t.error ? 'var(--err)' : '';
+  const adj = t && t.ms ? S.adjustedMs(t.ms, c) : null;
+  const stat = (v, l, big) => `<div class="stat${big ? ' big' : ''}"><span>${l}</span><b>${v}</b></div>`;
+  $('sum').innerHTML =
+    stat(t && t.ms ? S.fmtSec(t.ms) + ' s' : '—', 'Gate time') +
+    stat(`${c.bumped}/${c.moved}/${c.knocked}/${c.resets}`, 'B / M / K / R') +
+    stat('+' + pen + ' s', 'Penalty seconds') +
+    stat(adj != null ? S.fmtSec(adj) + ' s' : '—', 'Adjusted time', true);
+  // Preview: what this run would do
+  const id = $('scWho').value; let pv = '';
+  if (id && adj != null && comp()) {
+    const fake = { id: '__draft', entrantId: id, status: 'completed', gateMs: t.ms, ...c };
+    const b2 = S.computeBoard(entrants, [...runs(), fake], { benchmark: comp().benchmark });
+    const r2 = b2.rows.find(x => x.entrant.id === id), r1 = board().rows.find(x => x.entrant.id === id);
+    const newBest = r2 && r2.best && r2.best.id === '__draft';
+    const b1 = board(), grp = b => b.mode === 'period' ? b.fastestByPeriod[S.periodKey((entById(id) || {}).period)] : b.fastestAll;
+    const oldBench = grp(b1), newBench = grp(b2);
+    pv = newBest ? `If saved: <b>new best</b> for this team, grade <b>${S.fmtGrade(r2.grade)}</b>, rank ${r2.rank}.` +
+      (oldBench == null ? ' This will be the <b>first finished time</b>, so it sets the benchmark.'
+        : newBench < oldBench ? ' <b>New fastest time:</b> everyone\'s grades will change.' : '')
+      : `If saved: not better than their best (${r1 && r1.bestMs != null ? S.fmtSec(r1.bestMs) + ' s' : '—'}). Grade stays ${S.fmtGrade(r1 && r1.grade)}.`;
+  }
+  $('preview').innerHTML = pv;
+  const ready = !!(id && comp() && comp().status !== 'archived' && !draft.saving);
+  $('saveRun').disabled = !(ready && adj != null);
+  $('saveDnf').disabled = !ready;
+  $('clearRun').disabled = draft.saving;
+}
+
+function runDoc(entrantId, status, gateMs, counts) {
+  const c = S.cleanCounts(counts), pen = S.penaltySeconds(c);
+  return { entrantId, status, gateMs: status === 'completed' ? gateMs : null, ...c, penaltySec: pen,
+    adjustedMs: status === 'completed' ? gateMs + pen * 1000 : null };
+}
+
+async function saveDraft(status) {
+  const id = $('scWho').value, c = draftCounts();
+  if (!id || !comp() || draft.saving) return;
+  let gateMs = null;
+  if (status === 'completed') {
+    const t = S.parseTime($('gate').value);
+    if (t.error) { $('gate').focus(); return; }
+    gateMs = t.ms;
+  }
+  // One id per run: pressing Save twice, or retrying after a failure, writes the same record.
+  if (!draft.runId) draft.runId = F.doc(F.collection(db, COL.comps, compId, COL.runs)).id;
+  const ref = F.doc(db, COL.comps, compId, COL.runs, draft.runId);
+  const data = { ...runDoc(id, status, gateMs, c), recordedAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() };
+  draft.saving = true; renderSummary(); lockScoring(true);
+  const alias = (entById(id) || {}).alias || '';
+  try {
+    await track(F.setDoc(ref, data), $('saveState'),
+      `Saved: ${alias}, ${status === 'completed' ? S.fmtSec(gateMs + S.penaltySeconds(c) * 1000) + ' s adjusted' : 'Did not finish'}. Ready for the next run.`);
+    draft = newDraft(); $('gate').value = '';
+  } catch (e) { /* message already shown; keep the run on screen so it can be saved again */ }
+  draft.saving = false; lockScoring(false); renderPenalties(); renderSummary(); renderWhoCard();
+}
+function lockScoring(on) {
+  ['gate', 'scWho', 'scPeriod', 'undo', 'upMoved', 'upKnocked'].forEach(i => $(i).disabled = on);
+  $('penBtns').querySelectorAll('button').forEach(b => b.disabled = on);
+}
+$('saveRun').onclick = () => saveDraft('completed');
+$('saveDnf').onclick = () => confirmBox('Save as <b>Did not finish</b>?', `${esc((entById($('scWho').value) || {}).alias)} gets a DNF try. Penalties are kept in the record. A DNF does not change grades.`, 'Yes, save DNF', () => saveDraft('dnf'));
+$('clearRun').onclick = () => {
+  if (!draft.events.length && !$('gate').value) return;
+  confirmBox('Clear this run?', 'The time and penalties on screen will be erased. Nothing saved is changed.', 'Yes, clear', () => {
+    draft = newDraft(); $('gate').value = ''; $('saveState').textContent = ''; $('saveState').className = 'note'; renderPenalties(); renderSummary();
+  });
+};
+
+/* ---------- dialogs ---------- */
+function confirmBox(title, html, yes, onYes, danger) {
+  $('dlgIn').innerHTML = `<h3>${title}</h3><div>${html}</div><div class="actions"><button type="button" id="dYes" class="${danger ? 'danger' : 'go'}">${yes}</button><button type="button" id="dNo" class="ghost">Cancel</button></div>`;
+  $('dNo').onclick = () => $('dlg').close();
+  $('dYes').onclick = () => { $('dlg').close(); onYes(); };
+  $('dlg').showModal(); $('dNo').focus();
+}
+
+/* ---------- Leaderboard ---------- */
+function renderBoard() {
+  fillPeriodSelect($('tbPeriod'));
+  const c = comp(); if (!c) { $('tbRows').innerHTML = ''; $('tbBench').textContent = 'No competition yet'; return; }
+  const b = board(), p = $('tbPeriod').value;
+  $('tbMode').textContent = b.mode === 'period'
+    ? 'Benchmark: fastest time in each period. Ranks are within each period.'
+    : 'Benchmark: fastest time in the whole competition (all periods). The period filter only hides rows.';
+  const bench = b.mode === 'period' ? (p ? b.fastestByPeriod[p] : null) : b.fastestAll;
+  $('tbBench').textContent = b.mode === 'period' && !p ? 'Pick a period to see its fastest time'
+    : bench == null ? 'Fastest time: not available yet (no finished runs)' : 'Fastest time: ' + S.fmtTime(bench);
+  const rows = b.rows.filter(r => !p || S.periodKey(r.entrant.period) === p);
+  $('tbRows').innerHTML = rows.map(r => `<tr><td><b>${r.rank ? (r.tied ? 'T-' : '') + r.rank : '—'}</b></td><td>${esc(r.entrant.alias)}${r.entrant.hidden ? ' <span class="muted small">(hidden)</span>' : ''}</td>
+    <td>${esc((priv[r.entrant.id] || {}).names || '')}</td><td>${esc(r.entrant.period)}</td>
+    <td><b>${r.bestMs != null ? S.fmtSec(r.bestMs) + ' s' : (r.status === 'dnf' ? 'Did not finish' : 'Not attempted')}</b></td>
+    <td>${r.best ? S.fmtSec(r.best.gateMs) + ' + ' + S.penaltySeconds(r.best) : ''}</td><td>${r.best ? r.bestKnocked : ''}</td>
+    <td>${r.attempts}</td><td><b>${S.fmtGrade(r.grade)}</b></td></tr>`).join('') || '<tr><td colspan="9" class="muted">No students or teams yet.</td></tr>';
+}
+$('tbPeriod').onchange = renderBoard;
+
+/* ---------- All runs ---------- */
+function renderRuns() {
+  fillPeriodSelect($('rnPeriod'));
+  const p = $('rnPeriod').value, cur = $('rnWho').value;
+  const people = entrants.filter(e => !p || S.periodKey(e.period) === p).sort(byAlias);
+  $('rnWho').innerHTML = '<option value="">Everyone</option>' + people.map(e => `<option value="${esc(e.id)}">${esc(e.alias)}</option>`).join('');
+  $('rnWho').value = people.some(e => e.id === cur) ? cur : '';
+  const who = $('rnWho').value;
+  const bestIds = new Set(board().rows.filter(r => r.best).map(r => r.best.id));
+  const list = runs().filter(r => {
+    const e = entById(r.entrantId);
+    return (!who || r.entrantId === who) && (!p || (e && S.periodKey(e.period) === p));
+  }).sort((a, b) => (b.recordedAt || 0) - (a.recordedAt || 0));
+  $('rnRows').innerHTML = list.map(r => {
+    const e = entById(r.entrantId) || { alias: '(removed)' };
+    const done = S.isValidCompleted(r);
+    return `<tr class="${bestIds.has(r.id) ? 'best' : ''}"><td>${r.recordedAt ? r.recordedAt.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}</td>
+      <td>${esc(e.alias)}</td><td>${done ? 'Finished' : 'Did not finish'}</td><td>${done ? S.fmtSec(r.gateMs) : '—'}</td>
+      <td>${r.bumped}</td><td>${r.moved}</td><td>${r.knocked}</td><td>${r.resets}</td><td>${S.penaltySeconds(r)}</td>
+      <td><b>${done ? S.fmtSec(S.runAdjustedMs(r)) : '—'}</b></td>
+      <td class="act"><button type="button" class="ghost" data-edit="${esc(r.id)}">Edit</button> <button type="button" class="danger" data-del="${esc(r.id)}">Delete</button></td></tr>`;
+  }).join('') || '<tr><td colspan="11" class="muted">No runs yet.</td></tr>';
+  $('rnRows').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editRun(b.dataset.edit));
+  $('rnRows').querySelectorAll('[data-del]').forEach(b => b.onclick = () => deleteRun(b.dataset.del));
+}
+$('rnPeriod').onchange = renderRuns; $('rnWho').onchange = renderRuns;
+
+function editRun(id) {
+  const r = runs().find(x => x.id === id); if (!r) return;
+  const e = entById(r.entrantId) || { alias: '(removed)' };
+  const c = S.cleanCounts(r);
+  $('dlgIn').innerHTML = `<h3>Edit run: ${esc(e.alias)}</h3>
+    <p class="small muted">Recorded ${r.recordedAt ? esc(r.recordedAt.toLocaleString()) : ''}</p>
+    <fieldset style="border:2px solid var(--line);border-radius:12px"><legend><b>Result</b></legend>
+      <label><input type="radio" name="eSt" value="completed" ${r.status === 'completed' ? 'checked' : ''}> Finished</label>
+      <label style="margin-left:16px"><input type="radio" name="eSt" value="dnf" ${r.status !== 'completed' ? 'checked' : ''}> Did not finish</label></fieldset>
+    <label class="field">Gate time <input id="eGate" class="timein" style="font-size:1.4rem;min-height:54px" value="${r.gateMs ? S.fmtSec(r.gateMs) : ''}" inputmode="decimal"></label>
+    <div class="counts">${S.PENALTIES.map(p => `<label class="counter"><span>${p.short} (+${p.sec})</span><input type="number" min="0" max="99" step="1" data-ec="${p.key}" value="${c[p.key]}" style="grid-column:span 3"></label>`).join('')}</div>
+    <div id="eSum" class="note"></div>
+    <div class="actions"><button type="button" id="eSave" class="go">Save changes</button><button type="button" id="eCancel" class="ghost">Cancel</button></div>
+    <div id="eState" class="note" hidden></div>`;
+  const read = () => {
+    const st = document.querySelector('input[name=eSt]:checked').value;
+    const counts = {}; document.querySelectorAll('[data-ec]').forEach(i => counts[i.dataset.ec] = Number(i.value));
+    const cc = S.cleanCounts(counts);
+    const t = st === 'completed' ? S.parseTime($('eGate').value) : { ms: null };
+    return { st, cc, t };
+  };
+  const upd = () => {
+    const { st, cc, t } = read();
+    $('eGate').disabled = st !== 'completed';
+    $('eSum').className = 'note ' + (t.error ? 'err' : 'ok');
+    $('eSum').textContent = t.error ? t.error : st === 'completed'
+      ? `Adjusted: ${S.fmtSec(t.ms)} + ${S.penaltySeconds(cc)} s = ${S.fmtSec(S.adjustedMs(t.ms, cc))} s`
+      : `Did not finish. Penalties: ${S.penaltySeconds(cc)} s (not used for grades).`;
+    $('eSave').disabled = !!t.error;
+  };
+  $('dlgIn').querySelectorAll('input').forEach(i => i.addEventListener('input', upd));
+  upd();
+  $('eCancel').onclick = () => $('dlg').close();
+  $('eSave').onclick = async () => {
+    const { st, cc, t } = read(); if (t.error) return;
+    $('eSave').disabled = true;
+    try {
+      await track(F.updateDoc(F.doc(db, COL.comps, compId, COL.runs, id), { ...runDoc(r.entrantId, st, t.ms, cc), updatedAt: F.serverTimestamp() }), $('eState'), 'Saved');
+      setTimeout(() => $('dlg').open && $('dlg').close(), 600);
+    } catch (e) { $('eSave').disabled = false; }
+  };
+  $('dlg').showModal();
+}
+
+function deleteRun(id) {
+  const r = runs().find(x => x.id === id); if (!r) return;
+  const e = entById(r.entrantId) || { alias: '(removed)' };
+  const desc = S.isValidCompleted(r) ? S.fmtSec(S.runAdjustedMs(r)) + ' s adjusted' : 'Did not finish';
+  confirmBox('Delete this run?', `<b>${esc(e.alias)}</b>: ${desc}, recorded ${r.recordedAt ? esc(r.recordedAt.toLocaleString()) : ''}.<br>This cannot be undone. Grades will recalculate.`, 'Yes, delete it', () => {
+    track(F.deleteDoc(F.doc(db, COL.comps, compId, COL.runs, id)), $('rnState'), `Deleted the run for ${e.alias}. Grades recalculated.`).catch(() => {});
+  }, true);
+}
+
+/* ---------- Roster ---------- */
+let editingId = null;
+function renderRoster() {
+  fillPeriodSelect($('roPeriod'));
+  const p = $('roPeriod').value;
+  const counts = {}; Object.values(runsByComp).flat().forEach(r => counts[r.entrantId] = (counts[r.entrantId] || 0) + 1);
+  const list = entrants.filter(e => !p || S.periodKey(e.period) === p).sort((a, b) => numSort(S.periodKey(a.period), S.periodKey(b.period)) || byAlias(a, b));
+  $('roRows').innerHTML = list.map(e => {
+    const pv = priv[e.id] || {};
+    return `<tr><td><b>${esc(e.alias)}</b></td><td>${esc(e.period)}</td><td>${e.kind === 'student' ? 'Student' : 'Team'}</td><td>${esc(pv.names)}</td><td>${esc(pv.studentIds)}</td>
+      <td>${e.hidden ? 'Hidden' : 'Shown'}</td>
+      <td class="act"><button type="button" class="ghost" data-ed="${esc(e.id)}">Edit</button>
+      <button type="button" class="ghost" data-hide="${esc(e.id)}">${e.hidden ? 'Show' : 'Hide'}</button>
+      ${counts[e.id] ? '' : `<button type="button" class="danger" data-rm="${esc(e.id)}">Delete</button>`}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="muted">No students or teams yet. Add one above.</td></tr>';
+  $('roRows').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => startEdit(b.dataset.ed));
+  $('roRows').querySelectorAll('[data-hide]').forEach(b => b.onclick = () => {
+    const e = entById(b.dataset.hide);
+    track(F.updateDoc(F.doc(db, COL.entrants, e.id), { hidden: !e.hidden, updatedAt: F.serverTimestamp() }), $('rfState'), e.hidden ? 'Shown on the leaderboard' : 'Hidden (runs are kept)').catch(() => {});
+  });
+  $('roRows').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+    const e = entById(b.dataset.rm);
+    confirmBox('Delete ' + esc(e.alias) + '?', 'They have no runs. Their private info is deleted too.', 'Yes, delete', () => {
+      const batch = F.writeBatch(db);
+      batch.delete(F.doc(db, COL.entrants, e.id)); batch.delete(F.doc(db, COL.priv, e.id));
+      track(batch.commit(), $('rfState'), 'Deleted').catch(() => {});
+    }, true);
+  });
+}
+$('roPeriod').onchange = renderRoster;
+function startEdit(id) {
+  const e = entById(id), pv = priv[id] || {};
+  editingId = id;
+  $('rfTitle').textContent = 'Edit ' + e.alias;
+  $('rfAlias').value = e.alias || ''; $('rfPeriod').value = e.period || ''; $('rfKind').value = e.kind || 'team';
+  $('rfNames').value = pv.names || ''; $('rfIds').value = pv.studentIds || ''; $('rfNotes').value = pv.notes || '';
+  $('rfCancel').hidden = false; $('rfState').hidden = true;
+  $('rfAlias').focus(); scrollTo({ top: 0, behavior: 'smooth' });
+}
+function resetForm() {
+  editingId = null; $('rfTitle').textContent = 'Add a student or team';
+  ['rfAlias', 'rfNames', 'rfIds', 'rfNotes'].forEach(i => $(i).value = '');
+  $('rfCancel').hidden = true;
+}
+$('rfCancel').onclick = resetForm;
+$('rfSave').onclick = async () => {
+  const alias = $('rfAlias').value.trim(), period = $('rfPeriod').value.trim();
+  const box = $('rfState');
+  if (!alias) { box.hidden = false; box.className = 'note err'; box.textContent = 'Type a public name or alias.'; return; }
+  const clash = entrants.find(e => e.id !== editingId && e.alias.trim().toLowerCase() === alias.toLowerCase() && S.periodKey(e.period) === period);
+  if (clash) { box.hidden = false; box.className = 'note err'; box.textContent = 'That alias is already used in this period.'; return; }
+  const batch = F.writeBatch(db);
+  const ref = editingId ? F.doc(db, COL.entrants, editingId) : F.doc(F.collection(db, COL.entrants));
+  const pub = { alias, period, kind: $('rfKind').value, updatedAt: F.serverTimestamp() };
+  if (editingId) batch.update(ref, pub); else batch.set(ref, { ...pub, hidden: false, createdAt: F.serverTimestamp() });
+  batch.set(F.doc(db, COL.priv, ref.id), { names: $('rfNames').value.trim(), studentIds: $('rfIds').value.trim(), notes: $('rfNotes').value.trim(), updatedAt: F.serverTimestamp() });
+  $('rfSave').disabled = true;
+  try { await track(batch.commit(), box, 'Saved ' + alias); resetForm(); $('rfPeriod').value = period; } catch (e) {}
+  $('rfSave').disabled = false;
+};
+
+/* ---------- Competitions ---------- */
+function renderComps() {
+  const c = comp();
+  ['cpName', 'cpCourse', 'cpSave', 'cpFeature', 'cpArchive'].forEach(i => $(i).disabled = !c);
+  if (c && document.activeElement !== $('cpName') && document.activeElement !== $('cpCourse')) {
+    $('cpName').value = c.name || ''; $('cpCourse').value = c.course || '';
+  }
+  document.querySelectorAll('input[name=bench]').forEach(r => { r.checked = c ? r.value === (c.benchmark || 'all') : r.value === 'all'; r.disabled = !c; });
+  if (c) {
+    $('cpArchive').textContent = c.status === 'archived' ? 'Unarchive' : 'Archive';
+    $('cpFeature').disabled = !!c.featured || c.status === 'archived';
+    $('cpFeature').textContent = c.featured ? '★ Shown first on student page' : 'Show first on student page';
+  }
+  $('cpRows').innerHTML = comps.map(x => `<tr><td><b>${esc(x.name)}</b>${x.featured ? ' ★' : ''}</td><td>${esc(x.course)}</td><td>${x.status === 'archived' ? 'Archived' : 'Active'}</td>
+    <td>${x.benchmark === 'period' ? 'Each period' : 'Whole competition'}</td><td>${(runsByComp[x.id] || []).length}</td>
+    <td><button type="button" class="ghost" data-open="${esc(x.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No competitions yet. Create one above.</td></tr>';
+  $('cpRows').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { $('comp').value = b.dataset.open; $('comp').onchange(); });
+}
+$('cpSave').onclick = () => {
+  const name = $('cpName').value.trim(); if (!name) return;
+  const bench = (document.querySelector('input[name=bench]:checked') || {}).value || 'all';
+  const c = comp();
+  const go = () => track(F.updateDoc(F.doc(db, COL.comps, compId), { name, course: $('cpCourse').value.trim(), benchmark: bench, updatedAt: F.serverTimestamp() }), $('cpState'), 'Saved').catch(() => {});
+  if (bench !== (c.benchmark || 'all')) confirmBox('Change the grade benchmark?', bench === 'period'
+    ? 'Grades will compare each team only with the fastest time <b>in their own period</b>. Every grade is recalculated.'
+    : 'Grades will compare everyone with the fastest time <b>in the whole competition</b>. Every grade is recalculated.', 'Yes, change it', go);
+  else go();
+};
+$('cpFeature').onclick = () => {
+  const batch = F.writeBatch(db);
+  comps.forEach(x => { if (x.featured || x.id === compId) batch.update(F.doc(db, COL.comps, x.id), { featured: x.id === compId, updatedAt: F.serverTimestamp() }); });
+  track(batch.commit(), $('cpState'), 'Saved').catch(() => {});
+};
+$('cpArchive').onclick = () => {
+  const c = comp(), arch = c.status !== 'archived';
+  confirmBox(arch ? 'Archive ' + esc(c.name) + '?' : 'Unarchive ' + esc(c.name) + '?',
+    arch ? 'All results are kept. No new runs can be added until you unarchive it. Students can still view it under "Finished".' : 'It becomes active again and you can add runs.',
+    arch ? 'Yes, archive' : 'Yes, unarchive', () =>
+      track(F.updateDoc(F.doc(db, COL.comps, compId), { status: arch ? 'archived' : 'active', featured: arch ? false : !!c.featured, updatedAt: F.serverTimestamp() }), $('cpState'), arch ? 'Archived' : 'Unarchived').catch(() => {}));
+};
+$('ncCreate').onclick = async () => {
+  const name = $('ncName').value.trim(); const box = $('ncState');
+  if (!name) { box.hidden = false; box.className = 'note err'; box.textContent = 'Type a name.'; return; }
+  const ref = F.doc(F.collection(db, COL.comps));
+  const first = !comps.some(c => c.status !== 'archived');
+  $('ncCreate').disabled = true;
+  try {
+    await track(F.setDoc(ref, { name, course: $('ncCourse').value.trim(), status: 'active', benchmark: 'all', featured: first, createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() }), box, 'Created ' + name);
+    $('ncName').value = ''; $('ncCourse').value = ''; compId = ref.id; try { localStorage.setItem(LS.comp, compId); } catch (e) {}
+    renderAll();
+  } catch (e) {}
+  $('ncCreate').disabled = false;
+};
+
+/* ---------- Export ---------- */
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const slug = s => String(s || 'competition').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+const today = () => new Date().toISOString().slice(0, 10);
+const sec = ms => ms == null ? '' : (ms / 1000).toFixed(3).replace(/0$/, '');
+function exportBoard() {
+  const c = comp(); if (!c) return;
+  const b = board();
+  const rows = b.rows.map(r => {
+    const pv = priv[r.entrant.id] || {};
+    return [r.rank ? (r.tied ? 'T-' : '') + r.rank : '', r.entrant.alias, pv.names || '', pv.studentIds || '', r.entrant.period || '',
+      r.status === 'ranked' ? 'Completed' : r.status === 'dnf' ? 'Did not finish' : 'Not attempted',
+      r.attempts, r.completed, r.dnf, sec(r.bestMs), r.best ? sec(r.best.gateMs) : '', r.best ? S.penaltySeconds(r.best) : '',
+      r.best ? r.best.bumped : '', r.best ? r.best.moved : '', r.best ? r.best.knocked : '', r.best ? r.best.resets : '',
+      sec(r.benchmarkMs), r.grade == null ? '' : r.grade.toFixed(2), r.grade == null ? '' : r.grade];
+  });
+  download(`${slug(c.name)}-leaderboard-${today()}.csv`, S.toCSV(['Rank', 'Alias', 'Private name(s)', 'Student ID(s)', 'Period', 'Status', 'Attempts', 'Completed', 'DNF',
+    'Best adjusted (s)', 'Best gate (s)', 'Best penalty (s)', 'Bumped (best)', 'Moved (best)', 'Knocked (best)', 'Resets (best)',
+    'Benchmark (s) [' + (b.mode === 'period' ? 'fastest in period' : 'fastest in competition') + ']', 'Grade (out of 4)', 'Grade unrounded'], rows));
+}
+function exportRuns(all) {
+  const list = all ? comps : [comp()].filter(Boolean);
+  const rows = [];
+  for (const c of list) {
+    const b = S.computeBoard(entrants, runsByComp[c.id] || [], { benchmark: c.benchmark });
+    const bestIds = new Set(b.rows.filter(r => r.best).map(r => r.best.id));
+    for (const r of [...(runsByComp[c.id] || [])].sort((a, z) => (a.recordedAt || 0) - (z.recordedAt || 0))) {
+      const e = entById(r.entrantId) || {}, pv = priv[r.entrantId] || {}, done = S.isValidCompleted(r);
+      rows.push([c.name, c.course || '', r.recordedAt ? r.recordedAt.toLocaleString() : '', r.recordedAt ? r.recordedAt.toISOString() : '',
+        e.alias || '(removed)', pv.names || '', pv.studentIds || '', e.period || '', done ? 'Completed' : 'Did not finish',
+        done ? sec(r.gateMs) : '', r.bumped, r.moved, r.knocked, r.resets, S.penaltySeconds(r), done ? sec(S.runAdjustedMs(r)) : '',
+        bestIds.has(r.id) ? 'yes' : '', r.id]);
+    }
+  }
+  download(`${all ? 'all-competitions' : slug(comp() && comp().name)}-attempts-${today()}.csv`, S.toCSV(['Competition', 'Course', 'Date/time', 'Date/time (ISO)', 'Alias', 'Private name(s)',
+    'Student ID(s)', 'Period', 'Result', 'Gate time (s)', 'Bumped (+3)', 'Moved (+5)', 'Knocked over (+7)', 'Hand resets (+15)', 'Penalty (s)', 'Adjusted (s)', 'Best run', 'Run id'], rows));
+}
+$('exBoard').onclick = exportBoard;
+$('exRuns').onclick = () => exportRuns(false);
+$('exRunsAll').onclick = () => exportRuns(true);
+
+/* ---------------- start ---------------- */
+try {
+  OC = await connect({ withAuth: true }); ({ F, db, auth } = OC);
+  window.OC = OC;
+  await (auth.authStateReady ? auth.authStateReady() : Promise.resolve());
+  F.onAuthStateChanged(auth, async user => {
+    stopListening();
+    let ok = false;
+    try { ok = await isTeacher(user); }
+    catch (e) { signinErr('Signed in, but could not check the instructor account: ' + (e.code || e.message)); }
+    if (!ok) {
+      if (user && !user.isAnonymous) signinErr('That account is not an enabled LabTrack instructor. It cannot score.');
+      show('signin'); return;
+    }
+    $('whoami').textContent = user.email || 'Teacher';
+    show('app'); listenAll(); renderAll();
+  });
+} catch (e) {
+  $('loading').innerHTML = '<p class="note err">Could not load Firebase: ' + esc(e.message) + '</p>';
+}
+</script>
+</body>
+</html>
