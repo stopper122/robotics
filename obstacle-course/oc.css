@@ -88,5 +88,6 @@ footer{text-align:center}
   .board th{font-size:.72rem;letter-spacing:0}
   .panel{padding:12px}
 }
-.guideimg{display:block;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
-.guideimg img{display:block;width:100%;height:auto}
+.guideimg{display:flex;justify-content:center;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+/* Whole map fits on one screen: never taller than the window */
+.guideimg img{display:block;width:auto;max-width:100%;height:auto;max-height:calc(100vh - 40px)}
