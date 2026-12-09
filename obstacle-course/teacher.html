@@ -202,6 +202,18 @@ dialog .in{padding:20px;display:grid;gap:12px}
         </div>
         <div id="rfState" class="note" hidden></div>
       </div>
+      <details class="panel" id="bulk">
+        <summary style="cursor:pointer;font-weight:700">Add many at once (paste a list)</summary>
+        <p class="small muted">One team per line: <b>public name | real names | student IDs</b> (IDs are optional). You can also paste 2–3 columns from a spreadsheet. A plain number becomes "Robot N". Example: <code>1 | First / Second</code></p>
+        <div class="form">
+          <label class="field">Period for all of these <input id="bkPeriod" maxlength="20" placeholder="e.g. 3"></label>
+          <label class="field">Type <select id="bkKind"><option value="team">Team</option><option value="student">Student</option></select></label>
+        </div>
+        <textarea id="bkText" rows="8" placeholder="1 | First / Second&#10;2 | First / Second"></textarea>
+        <div id="bkPreview" class="small"></div>
+        <div class="actions"><button type="button" id="bkSave" class="go" disabled>Add these</button></div>
+        <div id="bkState" class="note" hidden></div>
+      </details>
       <div class="panel">
         <label class="field" style="max-width:260px">Show period <select id="roPeriod"></select></label>
         <div class="tablewrap"><table class="tbl"><thead><tr><th>Alias</th><th>Period</th><th>Type</th><th>Private name(s)</th><th>Student ID(s)</th><th>On board</th><th></th></tr></thead><tbody id="roRows"></tbody></table></div>
@@ -689,6 +701,43 @@ function resetForm() {
   $('rfCancel').hidden = true;
 }
 $('rfCancel').onclick = resetForm;
+/* Bulk add: "alias | names | ids" per line (tab or comma also work). */
+function parseBulk() {
+  const period = $('bkPeriod').value.trim();
+  const taken = new Set(entrants.filter(e => S.periodKey(e.period) === period).map(e => e.alias.trim().toLowerCase()));
+  const seen = new Set(), add = [], skip = [];
+  for (const raw of $('bkText').value.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const parts = (line.includes('|') ? line.split('|') : line.includes('\t') ? line.split('\t') : line.split(',')).map(x => x.trim());
+    let [alias, names = '', ids = ''] = parts;
+    if (/^\d+$/.test(alias)) alias = 'Robot ' + alias;
+    const key = (alias || '').toLowerCase();
+    if (!alias || alias.length > 40) { skip.push(line + ' (needs a public name, 40 letters max)'); continue; }
+    if (taken.has(key) || seen.has(key)) { skip.push(alias + ' (already in this period)'); continue; }
+    seen.add(key); add.push({ alias, names: names.slice(0, 300), ids: ids.slice(0, 300) });
+  }
+  return { period, add, skip };
+}
+function renderBulk() {
+  const { period, add, skip } = parseBulk();
+  $('bkPreview').innerHTML = (add.length ? `<b>Will add ${add.length}${period ? ' to period ' + esc(period) : ' (no period)'}:</b> ` + add.map(a => esc(a.alias) + (a.names ? ' <span class="muted">(' + esc(a.names) + ')</span>' : '')).join(', ') : '') +
+    (skip.length ? `<div style="color:var(--err)">Skipped: ${skip.map(esc).join('; ')}</div>` : '');
+  $('bkSave').disabled = !add.length;
+}
+['bkText', 'bkPeriod'].forEach(i => $(i).addEventListener('input', renderBulk));
+$('bkSave').onclick = async () => {
+  const { period, add } = parseBulk(); if (!add.length) return;
+  const batch = F.writeBatch(db);
+  for (const a of add) {
+    const ref = F.doc(F.collection(db, COL.entrants));
+    batch.set(ref, { alias: a.alias, period, kind: $('bkKind').value, hidden: false, createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() });
+    batch.set(F.doc(db, COL.priv, ref.id), { names: a.names, studentIds: a.ids, notes: '', updatedAt: F.serverTimestamp() });
+  }
+  $('bkSave').disabled = true;
+  try { await track(batch.commit(), $('bkState'), `Added ${add.length}`); $('bkText').value = ''; } catch (e) {}
+  renderBulk();
+};
+
 $('rfSave').onclick = async () => {
   const alias = $('rfAlias').value.trim(), period = $('rfPeriod').value.trim();
   const box = $('rfState');
