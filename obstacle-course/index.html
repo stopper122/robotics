@@ -245,7 +245,8 @@ function listenRuns() {
 try {
   window.OC = await connect();
   const { F, db } = window.OC;
-  F.onSnapshot(F.collection(db, COL.comps), snap => {
+  F.onSnapshot(F.collection(db, COL.comps), { includeMetadataChanges: true }, snap => {
+    if (!runsUnsub || !compId) live(snap.metadata.fromCache ? 'Reconnecting…' : 'Live: updates by itself', snap.metadata.fromCache ? 'wait' : 'ok');
     comps = snap.docs.map(plain).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const before = compId; pickDefaultComp(); renderComps();
     if (before !== compId || !runsUnsub) listenRuns();
