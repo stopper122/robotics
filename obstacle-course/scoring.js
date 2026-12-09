@@ -122,7 +122,7 @@ export function changeCount(events, type, delta) {
    opts.benchmark: 'all' (fastest in the whole competition, default) or 'period' (fastest in the same period).
    Returns { rows, fastestAll, fastestByPeriod }. Each row:
      { entrant, attempts, completed, dnf, status: 'ranked'|'dnf'|'none', best, bestMs, bestKnocked,
-       benchmarkMs, grade (unrounded number or null), rank (or null), tied (bool) } */
+       benchmarkMs, grade (unrounded number; 0 when not attempted; null for DNF only), rank (or null), tied (bool) } */
 export function isValidCompleted(r) {
   return r && r.status === 'completed' && Number.isInteger(r.gateMs) && r.gateMs > 0 && r.gateMs < MAX_GATE_MS;
 }
@@ -190,6 +190,8 @@ export function computeBoard(entrants, runs, opts) {
     }
     row.rank = ahead + 1; row.tied = same > 0;
   }
+  // Jason's rule (2026-12-09): a student/team with no runs at all gets a 0. A DNF-only team has no grade yet.
+  for (const row of rows) if (row.status === 'none') row.grade = 0;
   const order = { ranked: 0, dnf: 1, none: 2 };
   rows.sort((a, b) =>
     order[a.status] - order[b.status] ||

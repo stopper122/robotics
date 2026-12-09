@@ -84,7 +84,7 @@ test('not attempted vs did not finish; no valid times = benchmark unavailable', 
   const b = S.computeBoard([ent('a', 'A'), ent('b', 'B')], [run('r1', 'a', null, {}, 'dnf')]);
   assert.equal(b.fastestAll, null);
   assert.equal(rowOf(b, 'a').status, 'dnf'); assert.equal(rowOf(b, 'a').grade, null);
-  assert.equal(rowOf(b, 'b').status, 'none'); assert.equal(rowOf(b, 'b').grade, null);
+  assert.equal(rowOf(b, 'b').status, 'none'); assert.equal(rowOf(b, 'b').grade, 0); assert.equal(S.fmtGrade(rowOf(b, 'b').grade), '0.00');
   assert.equal(rowOf(b, 'a').rank, null);
 });
 
@@ -118,7 +118,7 @@ test('grades recalculate when the fastest run is edited or deleted', () => {
   b = S.computeBoard(E, runs.slice(1));
   assert.equal(b.fastestAll, 90000);
   assert.equal(rowOf(b, 'b').grade, 4);
-  assert.equal(rowOf(b, 'a').status, 'none');
+  assert.equal(rowOf(b, 'a').status, 'none'); assert.equal(rowOf(b, 'a').grade, 0);
 });
 
 test('benchmark: whole competition by default; period mode compares within periods', () => {

@@ -86,7 +86,7 @@
       <div><b>80 s</b><span>3.00</span></div><div><b>90 s</b><span>2.67</span></div>
       <div><b>120 s</b><span>2.00</span></div>
     </div>
-    <p class="muted small">"Did not finish" means you tried but have no finished run yet. "No tries yet" means you have not run.</p>
+    <p class="muted small">"No tries yet" means you have not run. Your grade is 0 until you run. "Did not finish" means you tried but have no finished run yet.</p>
   </section>
 
   <section class="panel" id="course">
@@ -217,7 +217,7 @@ function render() {
     }
     const st = r.status === 'dnf' ? 'Did not finish' : 'No tries yet';
     return `<tr class="norank"><td class="rank">—</td><td class="name">${name}</td>
-      <td class="time muted">${st}</td><td class="num">${r.attempts}</td><td class="grade muted">—</td></tr>`;
+      <td class="time muted">${st}</td><td class="num">${r.attempts}</td><td class="grade muted">${r.grade == null ? '—' : '<b>' + S.fmtGrade(r.grade) + '</b>'}</td></tr>`;
   }).join('');
 }
 
