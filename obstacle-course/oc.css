@@ -88,3 +88,5 @@ footer{text-align:center}
   .board th{font-size:.72rem;letter-spacing:0}
   .panel{padding:12px}
 }
+.guideimg{display:block;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.guideimg img{display:block;width:100%;height:auto}
