@@ -1,0 +1,90 @@
+/* Obstacle course pages. Same look as the Robotics home page. Light and dark mode both work. */
+:root{
+  --bg:#f5f7fb; --surface:#ffffff; --ink:#15192a; --muted:#545c74; --line:#d9deea;
+  --accent:#2457d6; --accent-soft:#e3eafc; --ok:#137a3a; --ok-soft:#dcf5e5; --warn:#8a5a00; --warn-soft:#fff3d6;
+  --err:#b3261e; --err-soft:#fde4e2; --gold:#f5c542; --on-accent:#ffffff;
+  --display:"Bricolage Grotesque","Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"Lexend","Verdana",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#10131d; --surface:#181c2a; --ink:#eef1f8; --muted:#a6aec4; --line:#2d3346;
+  --accent:#7ea2ff; --accent-soft:#1f2a4a; --ok:#5fd68a; --ok-soft:#173524; --warn:#f2c35b; --warn-soft:#3a2f12;
+  --err:#ff8a80; --err-soft:#3e1c1a; --on-accent:#0b1020; color-scheme:dark }}
+*{box-sizing:border-box}
+html{font-size:16px}
+html.big{font-size:22px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1.0625rem;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 14px 60px;display:grid;gap:16px}
+.wrap>*,.tab>*,.panel>*,.field,.who>*{min-width:0}
+select{max-width:100%}
+.field select,.field input,.field textarea{width:100%}
+html.big .wrap{max-width:1500px}
+h1,h2,h3{font-family:var(--display);line-height:1.15;margin:0}
+h1{font-size:clamp(1.7rem,4.5vw,2.5rem);font-weight:800}
+h2{font-size:1.35rem;font-weight:800}
+h3{font-size:1.1rem;font-weight:600}
+p{margin:0}
+.eyebrow{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.muted{color:var(--muted)} .small{font-size:.88rem}
+.panel{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.topbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:12px;border:2px solid var(--accent);background:var(--accent);color:var(--on-accent);padding:8px 14px;font-weight:700}
+button.ghost{background:var(--surface);color:var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+select,input,textarea{background:var(--surface);border:2px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}
+.field{display:grid;gap:4px;font-weight:700;font-size:.95rem}
+.controls{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:end}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700;min-height:40px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.pill{display:inline-block;padding:5px 12px;border-radius:999px;font-weight:700;font-size:.85rem;border:2px solid transparent}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.pill.wait{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.pill.err{background:var(--err-soft);color:var(--err);border-color:var(--err)}
+.pill.ok::before{content:"● "}
+.note{padding:10px 14px;border-radius:12px;font-weight:600}
+.note.warn{background:var(--warn-soft);color:var(--warn);border:2px solid var(--warn)}
+.note.err{background:var(--err-soft);color:var(--err);border:2px solid var(--err)}
+.note.ok{background:var(--ok-soft);color:var(--ok);border:2px solid var(--ok)}
+
+/* Student leaderboard */
+.bench{grid-template-columns:auto 1fr;align-items:center;gap:20px}
+.benchTime{font-family:var(--display);font-weight:800;font-size:2.2rem;line-height:1.1}
+.live-note{background:var(--warn-soft);border:2px solid var(--warn);color:var(--ink);border-radius:12px;padding:10px 14px;justify-self:end;max-width:420px}
+@media (max-width:640px){.bench{grid-template-columns:1fr}.live-note{justify-self:stretch}}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.board td{font-size:1.1rem}
+.board .rank{font-family:var(--display);font-weight:800;font-size:1.4rem;width:3.5em}
+.board .name{font-weight:700}
+.board .num{text-align:center}
+.board th:nth-child(4){text-align:center}
+.board .grade b{font-family:var(--display);font-size:1.45rem}
+.board .sub,.sub{display:block;font-size:.78rem;color:var(--muted);font-weight:400}
+.board tr.first td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
+.board tr.norank td{color:var(--muted)}
+.per{display:inline-block;font-size:.75rem;font-weight:700;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px;margin-left:4px;vertical-align:middle}
+.steps,.rules{margin:0;padding-left:1.3em;display:grid;gap:6px}
+.pentable,.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.pentable div,.examples div{border:2px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:2px}
+.pentable b,.examples b{font-family:var(--display);font-size:1.3rem}
+.examples{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.examples span{font-weight:700;color:var(--accent);font-size:1.15rem}
+.formula{font-family:var(--display);font-weight:800;font-size:1.3rem;background:var(--accent-soft);border-radius:12px;padding:10px 14px}
+.challenges{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.challenges li{border:2px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px;align-content:start}
+footer{text-align:center}
+@media (max-width:560px){
+  .board td,.board th{padding:8px 4px}
+  .board td{font-size:1rem}
+  .board .rank{width:2.2em;font-size:1.15rem}
+  .board .time .sub,.board th .small{display:none}
+  .board .grade b{font-size:1.2rem}
+  .board th{font-size:.72rem;letter-spacing:0}
+  .panel{padding:12px}
+}
