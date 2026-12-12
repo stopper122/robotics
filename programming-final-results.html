@@ -54,11 +54,12 @@ details summary{cursor:pointer}
     <div class="btns"><button type="button" id="read">Read the codes</button><button type="button" class="secondary" id="csv" disabled>Download CSV</button><span class="muted small" id="count"></span></div>
   </section>
   <section class="panel" id="out" hidden>
-    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Score</th><th>Tasks in order</th><th>Time</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Grade (0-4)</th><th>Tasks in order</th><th>Time</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
   </section>
   <section class="panel">
     <h2>How it is scored</h2>
-    <p>The final is adaptive, like the written final. Every student starts with a Level 2 task. A task counts as done when a check scores 4; then the next task is a level harder. If no check reaches 4 in 3 tries, or the student moves on, the next task is a level easier. It stops once the estimate is clear (4 to 8 tasks), and the score is that estimate on the 0-4 scale, using the same model as the written final.</p>
+    <p>The final is adaptive, like the written final. Every student starts with a Level 2 task. A task counts as done when a check scores 4; then the next task is a level harder. If no check reaches 4 in 3 tries, or the student moves on, the next task is a level easier. It stops once the estimate is clear (4 to 8 tasks), and the score is that estimate on the 0-4 scale, using the same model as the written final. The grade is the estimate rounded to a whole number (students see only the whole number).</p>
+    <p>Each computer gets one attempt. To let a student start over (for example, a typo in the name), open the final on that computer, open "Teacher only: start over" on the done screen, and type your Teacher settings PIN.</p>
     <p>Each level has 6 versions with different numbers, picked at random without repeats, so neighbors get different tasks. The Check button runs the program on test fields that change (the wall moves, the colors switch places, the sign changes color), so a program only scores 4 if it really uses its sensors. Tasks use only driving and turning, the Bumper, and the Color sensor.</p>
     <details><summary>All versions</summary><div id="vers" class="small"></div></details>
   </section>
@@ -80,13 +81,13 @@ function readCodes() {
   $('rows').innerHTML = list.map(({ code, d }) => {
     if (!d.ok || !d.tasks) return `<tr><td colspan="5" class="bad">This code could not be read${d.ok && !d.tasks ? ' (made by an older test version of the final)' : ''}.</td><td class="small">${esc(code)}</td></tr>`;
     const tasks = d.tasks.map((t, i) => `<li><b class="${t.ok ? 'good' : 'bad'}">${t.ok ? '✓' : '✗'}</b> Level ${t.lv} <span class="v">v${t.v}: ${esc(R.describe(t.lv, t.v))}</span><br><span class="v">best check ${t.best}/4 after ${t.nChecks} check${t.nChecks === 1 ? '' : 's'}${t.early ? ', moved on' : ''}</span></li>`).join('');
-    return `<tr><td><b>${esc(d.name)}</b>${d.valid ? '' : '<br><span class="bad">not valid</span>'}${d.attempt > 1 ? `<br><span class="muted small">attempt ${d.attempt} on that computer</span>` : ''}</td><td>${d.period}</td><td class="score">${d.score.toFixed(1)}</td><td class="lv"><ol style="margin:0;padding-left:18px">${tasks}</ol></td><td class="small">${d.start.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${d.minutes} min${d.leaves ? `<br>left the page ${d.leaves}×` : ''}</td><td class="small" style="word-break:break-all;max-width:150px">${esc(code)}</td></tr>`;
+    return `<tr><td><b>${esc(d.name)}</b>${d.valid ? '' : '<br><span class="bad">not valid</span>'}${d.attempt > 1 ? `<br><span class="muted small">attempt ${d.attempt} on that computer</span>` : ''}</td><td>${d.period}</td><td><span class="score">${Math.round(d.score)}</span><br><span class="muted small">exact: ${d.score.toFixed(1)}</span></td><td class="lv"><ol style="margin:0;padding-left:18px">${tasks}</ol></td><td class="small">${d.start.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${d.minutes} min${d.leaves ? `<br>left the page ${d.leaves}×` : ''}</td><td class="small" style="word-break:break-all;max-width:150px">${esc(code)}</td></tr>`;
   }).join('');
 }
 function csv() {
   const q = v => `"${String(v).replace(/"/g, '""')}"`;
-  const head = ['Name', 'Period', 'Score', 'Tasks (level, right?)', 'Valid', 'Started', 'Minutes', 'Left page', 'Attempt', 'Code'];
-  const rows = LAST.filter(x => x.d.ok && x.d.tasks).map(({ code, d }) => [d.name, d.period, d.score.toFixed(1),
+  const head = ['Name', 'Period', 'Grade (0-4)', 'Exact score', 'Tasks (level, right?)', 'Valid', 'Started', 'Minutes', 'Left page', 'Attempt', 'Code'];
+  const rows = LAST.filter(x => x.d.ok && x.d.tasks).map(({ code, d }) => [d.name, d.period, Math.round(d.score), d.score.toFixed(1),
     d.tasks.map(t => 'L' + t.lv + (t.ok ? '+' : '-')).join(' '),
     d.valid ? 'yes' : 'NO', d.start.toISOString(), d.minutes, d.leaves, d.attempt, code]);
   const blob = new Blob([[head, ...rows].map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });

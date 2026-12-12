@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gears Final Results</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;700&display=swap">
+<style>
+/* Same look as Mr. Brown's Robotics Resources. Light and dark mode both work. */
+:root{
+ --bg:#f5f7fb; --surface:#ffffff; --ink:#15192a; --muted:#545c74; --line:#d9deea;
+ --accent:#2457d6; --accent-soft:#e3eafc; --ok:#1d7a3e; --warn:#b33825;
+ --display:"Bricolage Grotesque","Arial Rounded MT Bold",system-ui,sans-serif;
+ --body:"Lexend","Verdana",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+ --bg:#10131d; --surface:#181c2a; --ink:#eef1f8; --muted:#a6aec4; --line:#2d3346;
+ --accent:#7ea2ff; --accent-soft:#1f2a4a; --ok:#7fd08a; --warn:#ff8a7a; color-scheme:dark }}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.55}
+.wrap{max-width:1150px;margin:0 auto;padding:28px 16px 64px;display:grid;gap:20px}
+h1,h2{font-family:var(--display);line-height:1.15;margin:0}
+h1{font-size:clamp(1.8rem,5vw,2.4rem);font-weight:800} h2{font-size:1.3rem;font-weight:800}
+p{margin:0}
+.eyebrow{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.panel{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:12px;min-width:0}
+.muted{color:var(--muted)} .small{font-size:.88rem}
+textarea{font:.85rem ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:140px}
+button{font:700 .98rem var(--body);padding:10px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
+button.secondary{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:.9rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.score{font:800 1.4rem var(--display)}
+.bad{color:var(--warn);font-weight:700} .good{color:var(--ok);font-weight:700}
+.lv b{display:inline-block;min-width:1.6em}
+.lv .v{color:var(--muted);font-size:.8rem}
+details summary{cursor:pointer}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Robotics · Teacher page</p>
+    <h1>Gears Final Results</h1>
+    <p class="muted">Paste the RG- codes students turned in (one per line, or a whole column copied from a sheet). Each code is checked so a typo or a changed score shows as <span class="bad">not valid</span>.</p>
+  </header>
+  <section class="panel">
+    <textarea id="codes" placeholder="RG04200-1WNEC-…" spellcheck="false" aria-label="Result codes"></textarea>
+    <div class="btns"><button type="button" id="read">Read the codes</button><button type="button" class="secondary" id="csv" disabled>Download CSV</button><span class="muted small" id="count"></span></div>
+  </section>
+  <section class="panel" id="out" hidden>
+    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Grade (0-4)</th><th>Questions in order</th><th>Time</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+  <section class="panel">
+    <h2>How it is scored</h2>
+    <p>The gears final is adaptive, like the programming final. Every student starts with a Level 2 question. A right answer makes the next question a level harder, a wrong one a level easier. It stops once the estimate is clear (6 to 20 questions, usually 6 to 13). The grade is that estimate rounded to a whole number; the exact estimate is shown too. Students do not see right or wrong until the end.</p>
+    <p>Questions come from the same bank as the gears practice page. Most get new numbers every time. Each computer gets one attempt. To let a student start over, open the final on that computer, open "Teacher only: start over", and type your Robot Field Sim Teacher settings PIN.</p>
+    <p>Student link (give it out on test day; it is not on the resources page): <b>gears-final.html</b></p>
+  </section>
+</main>
+<script src="robotics-gears/bank.js?v=2"></script>
+<script src="robotics-gears/core.js?v=1"></script>
+<script src="robotics-gears/final-code.js?v=1"></script>
+<script>
+'use strict';
+const R = window.GFINAL, $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let LAST = [];
+function readCodes() {
+  const found = ($('codes').value.toUpperCase().match(/RG[0-9A-Z]{5}(?:[- ]?[0-9A-Z]{1,5})+/g) || []);
+  const seen = new Set(), list = [];
+  for (const c of found) { const d = R.decode(c), k = d.ok ? JSON.stringify(d) : c; if (seen.has(k)) continue; seen.add(k); list.push({ code: c, d }); }
+  list.sort((a, b) => (a.d.period || 0) - (b.d.period || 0) || String(a.d.name).localeCompare(String(b.d.name)));
+  LAST = list;
+  $('count').textContent = `${list.length} code${list.length === 1 ? '' : 's'} read`;
+  $('csv').disabled = !list.length; $('out').hidden = !list.length;
+  $('rows').innerHTML = list.map(({ code, d }) => {
+    if (!d.ok) return `<tr><td colspan="5" class="bad">This code could not be read.</td><td class="small">${esc(code)}</td></tr>`;
+    const qs = d.resp.map(r => `<li><b class="${r.ok ? 'good' : 'bad'}">${r.ok ? '✓' : '✗'}</b> Level ${r.lv} <span class="v">${esc(r.topic)}</span></li>`).join('');
+    return `<tr><td><b>${esc(d.name)}</b>${d.valid ? '' : '<br><span class="bad">not valid</span>'}${d.attempt > 1 ? `<br><span class="muted small">attempt ${d.attempt} on that computer</span>` : ''}</td><td>${d.period}</td><td><span class="score">${Math.round(d.score)}</span><br><span class="muted small">exact: ${d.score.toFixed(1)}</span></td><td class="lv"><ol style="margin:0;padding-left:18px">${qs}</ol></td><td class="small">${d.start.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${d.minutes} min${d.leaves ? `<br>left the page ${d.leaves}×` : ''}</td><td class="small" style="word-break:break-all;max-width:150px">${esc(code)}</td></tr>`;
+  }).join('');
+}
+function csv() {
+  const q = v => `"${String(v).replace(/"/g, '""')}"`;
+  const head = ['Name', 'Period', 'Grade (0-4)', 'Exact score', 'Questions (level, right?)', 'Valid', 'Started', 'Minutes', 'Left page', 'Attempt', 'Code'];
+  const rows = LAST.filter(x => x.d.ok).map(({ code, d }) => [d.name, d.period, Math.round(d.score), d.score.toFixed(1),
+    d.resp.map(r => 'L' + r.lv + (r.ok ? '+' : '-')).join(' '), d.valid ? 'yes' : 'NO', d.start.toISOString(), d.minutes, d.leaves, d.attempt, code]);
+  const blob = new Blob([[head, ...rows].map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gears-final-results.csv'; a.click();
+}
+$('read').onclick = readCodes; $('csv').onclick = csv;
+</script>
+</body>
+</html>

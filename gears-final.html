@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="https://stopper122.github.io/pre-engineering/access/guard.js?v=1"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Robotics Final: Gears</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#f8f6f3; --surface:#ffffff; --ink:#1d1a16; --muted:#5c564e; --line:#e2dcd4;
+  --accent:#c4501a; --accent-soft:#fbe8dd; --ok:#2f7d3b; --warn:#b33825;
+  --gear:#fbe8dd; --gear2:#efe6da; --paper:#ffffff;
+  --display:"Bricolage Grotesque","Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"Lexend","Verdana",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#15120f; --surface:#1f1b17; --ink:#f3eee8; --muted:#b3aaa0; --line:#3a332c;
+  --accent:#ff9a5c; --accent-soft:#3a2518; --ok:#7fd08a; --warn:#ff8a7a;
+  --gear:#3a2518; --gear2:#2a241e; --paper:#1f1b17; color-scheme:dark }}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1.0625rem;line-height:1.6}
+.wrap{max-width:760px;margin:0 auto;padding:28px 16px 64px;display:grid;gap:20px}
+h1,h2,h3{font-family:var(--display);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);font-weight:800}
+h2{font-size:1.45rem;font-weight:800}
+p{margin:0}
+.eyebrow{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.panel{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:14px}
+.muted{color:var(--muted)}
+.small{font-size:.9rem}
+label{display:grid;gap:5px;font-weight:700}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:2px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.row{grid-template-columns:1fr}}
+button{font:700 1.05rem var(--body);padding:12px 20px;border:0;border-radius:12px;background:var(--accent);color:#fff;cursor:pointer}
+button[disabled]{opacity:.45;cursor:not-allowed}
+button.secondary{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500}
+.check input{width:auto;margin-top:6px}
+ul.rules{margin:0;padding-left:1.2em;display:grid;gap:4px}
+.err{color:var(--warn);font-weight:700;min-height:1.4em}
+.progress{display:grid;gap:6px}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+.qtext{font-size:1.15rem;font-weight:500}
+.qtext b{font-weight:700}
+.fig{display:flex;justify-content:center;color:var(--ink)}
+.fig svg{width:100%;height:auto}
+.fig svg{font-family:var(--body)}
+.cfig{display:block;max-width:300px;margin-top:6px;color:var(--ink)}
+.cfig svg{width:100%;height:auto;font-family:var(--body)}
+.fxcw,.fxccw{transform-box:view-box;animation:fxspin 3s linear infinite}
+.fxccw{animation-direction:reverse}
+@keyframes fxspin{to{transform:rotate(360deg)}}
+.fxdrive{animation:fxdrive 4s ease-in infinite}
+@keyframes fxdrive{0%,10%{transform:translateX(0)}80%,100%{transform:translateX(400px)}}
+.fxrock{animation:fxrock 2.4s ease-in-out infinite}
+@keyframes fxrock{0%,100%{transform:rotate(0)}50%{transform:rotate(28deg)}}
+@media (prefers-reduced-motion: reduce){.fxcw,.fxccw,.fxdrive,.fxrock{animation:none}}
+.choices{display:grid;gap:10px}
+.choice{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:center;text-align:left;background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:12px 14px;font:500 1rem/1.45 var(--body)}
+.choice .ltr{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-weight:700}
+.choice:hover{border-color:var(--accent)}
+.choice.sel{border-color:var(--accent);background:var(--accent-soft)}
+.choice.sel .ltr{background:var(--accent);border-color:var(--accent);color:#fff}
+.noselect{-webkit-user-select:none;user-select:none}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;max-width:calc(100% - 32px);text-align:center;z-index:9}
+.notice{background:var(--accent-soft);border:2px solid var(--accent);border-radius:12px;padding:12px 14px;font-weight:500}
+.parts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:560px){.parts{grid-template-columns:1fr}}
+.part{border:2px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:2px}
+.part b{font:800 2rem var(--display);color:var(--accent)}
+.code{font:700 1.05rem/1.5 ui-monospace,Consolas,monospace;background:var(--bg);border:2px dashed var(--accent);border-radius:12px;padding:14px;overflow-wrap:anywhere;word-break:break-all;-webkit-user-select:all;user-select:all}
+.hidden{display:none!important}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{border:2px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:6px;background:var(--surface);color:var(--ink);text-decoration:none}
+a.card:hover{border-color:var(--accent)}
+.card.off{opacity:.55}
+.card b{font-family:var(--display);font-size:1.15rem}
+.pill{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.btnrow button{padding:10px 16px;font-size:1rem}
+.big{font:800 2.6rem/1 var(--display);color:var(--accent)}
+.lvrow{display:grid;grid-template-columns:92px 1fr 64px;gap:10px;align-items:center;font-size:.95rem}
+.lvbar{height:12px;background:var(--line);border-radius:99px;overflow:hidden}
+.lvbar i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.topics{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.topics li{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:.95rem}
+.choice.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.choice.wrong{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.choice[disabled]{cursor:default;opacity:1}
+.fb{border-radius:12px;padding:12px 14px;display:grid;gap:6px}
+.fb.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);border:2px solid var(--ok)}
+.fb.no{background:color-mix(in srgb,var(--warn) 10%,transparent);border:2px solid var(--warn)}
+.fb .why{color:var(--ink)}
+.dots{display:flex;flex-wrap:wrap;gap:5px}
+.dots span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700;color:#fff}
+.dots .y{background:var(--ok)}.dots .n{background:var(--warn)}
+body{padding-bottom:90px}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"><noscript><p>This page needs JavaScript turned on.</p></noscript></main>
+<div class="toast hidden" id="toast" role="status"></div>
+<script src="robotics-gears/bank.js?v=2"></script>
+<script src="robotics-gears/core.js?v=1"></script>
+<script src="robotics-gears/calc.js?v=1"></script>
+<script src="robotics-gears/final-code.js?v=1"></script>
+<script>
+(function(){
+/* Robotics GEARS FINAL (graded). Not linked from the resources page: give students the link on test day.
+   Adaptive (Jason 2026-12-12): one question at a time, a level harder after a right answer and a level easier after a
+   wrong one, until the 0-4 level is clear (GFINAL.finished). No answers are shown. At the end the student gets an RG- code;
+   read codes on gears-final-results.html. One attempt per computer; the Robot Field Sim teacher PIN starts a computer over.
+   Questions come from the practice bank (robotics-gears/bank.js); most get new numbers every time. */
+const STORE = 'robotics-gears-final-v1', ATT = 'robotics-gears-final-attempts';
+// Same PIN as the Robot Field Sim's Teacher settings. Only its hash is here (never write the PIN itself).
+const TEACHER_PIN_HASH = "a246d812cf598a1bd7998b4bb1f6f37ab51d3222436d04686d9fc221eee61602";
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ld = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } };
+const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+let X = ld(STORE, null);
+const save = () => sv(STORE, X);
+const BYID = {}, POOL = RGEARS.items.filter(it => it.part === 'r'); POOL.forEach(it => BYID[it.id] = it);
+FXCalc.init({ hist: () => (X && X.calc) || [], save });
+
+function pick(lv, avoid){
+  for (const L of [lv, lv+1, lv-1, lv+2, lv-2, lv+3, lv-3]) {
+    if (L < 1 || L > 4) continue;
+    const at = POOL.filter(i => i.lv === L); if (!at.length) continue;
+    const fresh = at.filter(i => !avoid.includes(i.id));
+    const from = fresh.length ? fresh : at.filter(i => i.gen).length ? at.filter(i => i.gen) : at;
+    return from[Math.floor(Math.random() * from.length)];
+  }
+}
+function newQ(){
+  const it = pick(FX.nextLevel(X.resp), X.resp.map(r => r.id));
+  X.cur = { id: it.id, seed: 1 + Math.floor(Math.random() * 2147483640), picked: -1 };
+  save();
+}
+async function pinHash(pin){ const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pin)); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join(''); }
+function speak(text){
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.9; speechSynthesis.speak(u); } catch(e){}
+}
+const plain = s => String(s).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/→/g, ' to ').replace(/(\d+)T\b/g, '$1 tooth').replace(/\s+/g, ' ').trim();
+
+function render(){
+  FXCalc.show(!!(X && !X.done && X.cur));
+  if (!X) return renderStart();
+  if (X.done) return renderDone();
+  return renderQ();
+}
+function renderStart(){
+  app.innerHTML = `
+  <header style="display:grid;gap:8px"><span class="eyebrow">Robotics</span><h1>Gears Final</h1></header>
+  <section class="panel">
+    <h2>How this test works</h2>
+    <ul class="rules">
+      <li>You get one question at a time.</li>
+      <li>Right answer: the next question is a little harder. Wrong answer: the next one is a little easier.</li>
+      <li>The test ends when it knows your level (0 to 4). That is usually 6 to 13 questions.</li>
+      <li>Press <b>Read to me</b> to hear a question. There is a calculator in the corner.</li>
+      <li>You will not see if you were right until the end. Take your time.</li>
+      <li>At the end you get a code. Turn it in.</li>
+    </ul>
+    <div class="row"><label>Last name<input id="fLast" autocomplete="off"></label><label>First name<input id="fFirst" autocomplete="off"></label></div>
+    <label>Class period<select id="fPer"><option value="">Choose…</option>${[1,2,3,4,5,6,7,8].map(p => `<option value="${p}">Period ${p}</option>`).join('')}</select></label>
+    <p class="err" id="fErr"></p>
+    <div><button id="fStart">Start the test</button></div>
+  </section>`;
+  document.getElementById('fStart').onclick = () => {
+    const last = document.getElementById('fLast').value.trim(), first = document.getElementById('fFirst').value.trim(), per = +document.getElementById('fPer').value;
+    if (!last || !first) return document.getElementById('fErr').textContent = 'Type your last and first name.';
+    if (!per) return document.getElementById('fErr').textContent = 'Choose your class period.';
+    const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
+    X = { name: `${last}, ${first}`.slice(0, 40), period: per, start: Date.now(), attempt: att, leaves: 0, resp: [], calc: [], done: false };
+    newQ(); render(); scrollTo(0, 0);
+  };
+}
+function renderQ(){
+  const it = BYID[X.cur.id], Q = FX.render(it, X.cur.seed), c = X.cur, n = X.resp.length + 1;
+  app.innerHTML = `
+  <div class="progress"><span class="eyebrow">Gears Final · Question ${n}</span></div>
+  <section class="panel">
+    <div><button class="secondary" id="read" style="padding:6px 14px;font-size:.95rem">🔊 Read to me</button></div>
+    <p class="qtext">${Q.q}</p>
+    ${Q.svg ? `<div class="fig">${Q.svg}</div>` : ''}
+    <div class="choices" role="radiogroup">
+      ${Q.choices.map((ch,i) => `<button class="choice ${i===c.picked?'sel':''}" role="radio" aria-checked="${i===c.picked}" data-i="${i}"><span class="ltr">${'ABCD'[i]}</span><span>${ch}${Q.csvg && Q.csvg[i] ? `<span class="cfig">${Q.csvg[i]}</span>` : ''}</span></button>`).join('')}
+    </div>
+    <div class="actions"><span class="muted small">${esc(X.name)} · Period ${X.period}</span><button id="submit" ${c.picked<0?'disabled':''}>Submit answer</button></div>
+  </section>`;
+  app.querySelectorAll('.choice').forEach(b => b.onclick = () => { c.picked = +b.dataset.i; save(); renderQ(); });
+  document.getElementById('read').onclick = () => speak(plain(Q.q) + '. ' + Q.choices.map((ch, i) => 'ABCD'[i] + ': ' + plain(ch) + '.').join(' '));
+  document.getElementById('submit').onclick = () => {
+    if (c.picked < 0) return;
+    try { speechSynthesis.cancel(); } catch(e){}
+    X.resp.push({ id: it.id, lv: it.lv, ok: c.picked === Q.correct });
+    if (GFINAL.finished(X.resp)) { X.done = true; X.end = Date.now(); X.cur = null; X.code = GFINAL.encode(X); save(); }
+    else newQ();
+    render(); scrollTo(0, 0);
+  };
+}
+function renderDone(){
+  const lvl = Math.round(FX.score(X.resp));
+  app.innerHTML = `
+  <header style="display:grid;gap:8px"><span class="eyebrow">Gears Final · Finished</span><h1>You're done, ${esc(X.name.split(', ')[1] || X.name)}!</h1></header>
+  <section class="panel">
+    <div><div class="muted small">Your level (0 to 4)</div><div class="big">${lvl}</div></div>
+    <p><b>Turn in this code</b> the way Mr. Brown tells you. Copy it exactly.</p>
+    <div class="code" id="fCode">${X.code}</div>
+    <div><button id="fCopy">Copy the code</button></div>
+  </section>
+  <section class="panel"><details><summary class="muted small">Teacher only: start over on this computer</summary>
+    <div class="btnrow" style="margin-top:10px;align-items:center"><input id="fPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:150px"><button class="secondary" id="fReset">Start over</button><span class="err" id="fPinErr"></span></div></details></section>`;
+  document.getElementById('fCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(X.code).then(() => { document.getElementById('fCopy').textContent = '✓ Copied'; }, () => {}); };
+  document.getElementById('fReset').onclick = async () => {
+    let good = false; try { good = (await pinHash(document.getElementById('fPin').value.trim())) === TEACHER_PIN_HASH; } catch(e){ good = false; }
+    if (!good) return document.getElementById('fPinErr').textContent = "That PIN isn't right.";
+    try { localStorage.removeItem(STORE); } catch(e){} X = null; render();
+  };
+}
+document.addEventListener('visibilitychange', () => { if (X && !X.done && document.hidden) { X.leaves = (X.leaves || 0) + 1; save(); } });
+if (X && !X.done && !X.cur) newQ();
+render();
+})();
+</script>
+</body>
+</html>
