@@ -113,6 +113,7 @@ body{padding-bottom:90px}
 <script src="robotics-gears/core.js?v=1"></script>
 <script src="robotics-gears/calc.js?v=1"></script>
 <script src="robotics-gears/final-code.js?v=1"></script>
+<script src="final-send.js?v=1"></script>
 <script>
 (function(){
 /* Robotics GEARS FINAL (graded). Not linked from the resources page: give students the link on test day.
@@ -140,6 +141,16 @@ function pick(lv, avoid){
     const from = fresh.length ? fresh : at.filter(i => i.gen).length ? at.filter(i => i.gen) : at;
     return from[Math.floor(Math.random() * from.length)];
   }
+}
+// live progress and the result go to the teacher's score sheet (Finals tab) through final-send.js
+function report(){
+  if (!X || !window.FSEND) return;
+  if (!X.sid) { X.sid = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); save(); }
+  const done = !!X.done;
+  FSEND.update({ id: X.sid, exam: 'Gears', name: X.name, period: X.period, status: done ? 'Done' : 'Working',
+    now: done ? 'Finished' : `Question ${X.resp.length + 1}`, sofar: X.resp.map(r => `L${r.lv}${r.ok ? '✓' : '✗'}`).join(' '),
+    grade: done ? Math.round(FX.score(X.resp)) : '', exact: done ? FX.score(X.resp) : '', start: X.start,
+    minutes: Math.round(((X.end || Date.now()) - X.start) / 60000), leaves: X.leaves || 0, attempt: X.attempt || 1, result: done ? X.code : '' });
 }
 function newQ(){
   const it = pick(FX.nextLevel(X.resp), X.resp.map(r => r.id));
@@ -182,7 +193,8 @@ function renderStart(){
     if (!per) return document.getElementById('fErr').textContent = 'Choose your class period.';
     const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
     X = { name: `${last}, ${first}`.slice(0, 40), period: per, start: Date.now(), attempt: att, leaves: 0, resp: [], calc: [], done: false };
-    newQ(); render(); scrollTo(0, 0);
+    X.sid = 'g' + X.start.toString(36) + Math.random().toString(36).slice(2, 8);
+    newQ(); report(); render(); scrollTo(0, 0);
   };
 }
 function renderQ(){
@@ -206,6 +218,7 @@ function renderQ(){
     X.resp.push({ id: it.id, lv: it.lv, ok: c.picked === Q.correct });
     if (GFINAL.finished(X.resp)) { X.done = true; X.end = Date.now(); X.cur = null; X.code = GFINAL.encode(X); save(); }
     else newQ();
+    if (!X.done) report();   // the done screen sends the result
     render(); scrollTo(0, 0);
   };
 }
@@ -215,12 +228,14 @@ function renderDone(){
   <header style="display:grid;gap:8px"><span class="eyebrow">Gears Final · Finished</span><h1>You're done, ${esc(X.name.split(', ')[1] || X.name)}!</h1></header>
   <section class="panel">
     <div><div class="muted small">Your level (0 to 4)</div><div class="big">${lvl}</div></div>
+    <p id="fSent" hidden></p>
     <p><b>Turn in this code</b> the way Mr. Brown tells you. Copy it exactly.</p>
     <div class="code" id="fCode">${X.code}</div>
     <div><button id="fCopy">Copy the code</button></div>
   </section>
   <section class="panel"><details><summary class="muted small">Teacher only: start over on this computer</summary>
     <div class="btnrow" style="margin-top:10px;align-items:center"><input id="fPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:150px"><button class="secondary" id="fReset">Start over</button><span class="err" id="fPinErr"></span></div></details></section>`;
+  if (window.FSEND) { if (!FSEND.sent(X.sid)) report(); FSEND.watch(document.getElementById('fSent'), X.sid); }
   document.getElementById('fCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(X.code).then(() => { document.getElementById('fCopy').textContent = '✓ Copied'; }, () => {}); };
   document.getElementById('fReset').onclick = async () => {
     let good = false; try { good = (await pinHash(document.getElementById('fPin').value.trim())) === TEACHER_PIN_HASH; } catch(e){ good = false; }

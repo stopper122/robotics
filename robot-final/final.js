@@ -230,6 +230,16 @@
     install(TASK_ID, t.lv, t.v, `Task ${X.tasks.length}: Level ${t.lv}, ${R.LEVEL_NAMES[t.lv]}`);
     setLevel(TASK_ID, true);
   }
+  // live progress and the result go to the teacher's score sheet (Finals tab), graded final only (final-send.js)
+  function report() {
+    if (PRACTICE || !window.FSEND || !X || !X.name) return;
+    if (!X.sid) { X.sid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); save(); }
+    const dt = doneTasks(), t = curTask(), done = !!X.done;
+    FSEND.update({ id: X.sid, exam: 'Programming', name: X.name, period: X.period, status: done ? 'Done' : 'Working',
+      now: done ? (R.finished(dt) ? 'Finished' : `Ended early after ${dt.length} task${dt.length === 1 ? '' : 's'} (grade is less sure)`) : t ? `Task ${X.tasks.length}: Level ${t.lv} (${R.LEVEL_NAMES[t.lv]}), ${t.checks.length} of ${XCHECKS} checks used` : 'Starting',
+      sofar: dt.map(x => `L${x.lv}${x.ok ? '✓' : '✗'}`).join(' '), grade: done ? Math.round(R.score(dt)) : '', exact: done ? R.score(dt) : '',
+      start: X.start, minutes: Math.round(((X.end || Date.now()) - X.start) / 60000), leaves: X.leaves || 0, attempt: X.attempt || 1, result: done ? X.code : '' });
+  }
   function startTask() {
     const lv = R.nextLevel(doneTasks()), k = X.tasks.length;
     const v = R.pickVersion(lv, X.tasks.map(t => t.lv * 10 + t.v), X.seed, k, PRACTICE);
@@ -237,6 +247,7 @@
     X.next = false; sureMove = false; save(); lastRes = null;
     showTask(); render();
     log(`Task ${k + 1} is a Level ${lv} task. Read it, then change your program to do it.`);
+    report();
   }
   function endTask(t, early) {
     t.done = true; t.ok = t.best >= 4; t.early = !!early; sureMove = false;
@@ -268,7 +279,7 @@
     else { const rec = X.lv[L.finalLv] = X.lv[L.finalLv] || { checks: [] }; rec.checks.push(r.score); }
     lastRes = { key, ...r, runs: CHECK_RUNS.filter(x => !x.hidden) };
     save();
-    if (t && (r.score >= 4 || (!PRACTICE && t.checks.length >= XCHECKS))) endTask(t, false); else render();
+    if (t && (r.score >= 4 || (!PRACTICE && t.checks.length >= XCHECKS))) endTask(t, false); else { render(); report(); }
     draw();
   }
 
@@ -431,7 +442,7 @@
       if (!per) return $('fErr').textContent = 'Choose your class period.';
       const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
       const name = `${last}, ${first}`.slice(0, 40), start = Date.now();
-      X = { name, period: per, start, attempt: att, leaves: 0, seed: name + '|' + start, tasks: [], done: false };
+      X = { name, period: per, start, attempt: att, leaves: 0, seed: name + '|' + start, tasks: [], done: false, sid: 'p' + start.toString(36) + Math.random().toString(36).slice(2, 8) };
       save();
       // a fresh robot and a fresh program for the final, even if someone used this computer before
       delete LEVEL_PROGS[TASK_ID]; LS.set('rfs.levelprogs', LEVEL_PROGS);
@@ -446,9 +457,11 @@
     overlay(`<h2 style="font-family:var(--display);font-size:26px;margin:0">You're done, ${esc(X.name.split(', ')[1] || X.name)}!</h2>
       <p>Your level: <span class="big">${sc}</span> out of 4</p><table>${rows}</table>
       <p><b>Turn in this code</b> the way Mr. Brown tells you. Copy it exactly.</p>
+      <p id="fSent" hidden></p>
       <div class="code" id="fCode">${X.code}</div>
       <div><button class="btn primary" type="button" id="fCopy">Copy the code</button></div>
       <details><summary style="font-size:12.5px;color:var(--muted);cursor:pointer">${XLOCK ? 'Teacher only: start over on this computer' : 'Start a new attempt (testing mode)'}</summary><div class="row" style="margin-top:8px">${XLOCK ? '<input id="fPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:130px">' : ''}<button class="btn" type="button" id="fReset">Start over</button><span class="err" id="fPinErr"></span></div></details>`);
+    if (window.FSEND) { if (!FSEND.sent(X.sid)) report(); FSEND.watch($('fSent'), X.sid); }
     $('fCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(X.code).then(() => { $('fCopy').textContent = '✓ Copied'; }, () => {}); };
     $('fReset').onclick = async () => {
       if (XLOCK) {   // the same PIN as Teacher settings (only its hash is in the page)

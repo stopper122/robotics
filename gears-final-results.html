@@ -50,6 +50,12 @@ details summary{cursor:pointer}
     <p class="muted">Paste the RG- codes students turned in (one per line, or a whole column copied from a sheet). Each code is checked so a typo or a changed score shows as <span class="bad">not valid</span>.</p>
   </header>
   <section class="panel">
+    <h2>Student links for test day</h2>
+    <p class="muted">Paste your score sheet's web app link (the one that ends in /exec). The links below send each student's progress and grade to the <b>Finals</b> tab of your score sheet while they work. Keep that tab open to watch. The turn-in code is still the backup.</p>
+    <input id="sheetIn" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false" aria-label="Score sheet web app link" style="font:.9rem ui-monospace,Consolas,monospace;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%">
+    <div id="links" class="small" style="display:grid;gap:6px"></div>
+  </section>
+  <section class="panel">
     <textarea id="codes" placeholder="RG04200-1WNEC-…" spellcheck="false" aria-label="Result codes"></textarea>
     <div class="btns"><button type="button" id="read">Read the codes</button><button type="button" class="secondary" id="csv" disabled>Download CSV</button><span class="muted small" id="count"></span></div>
   </section>
@@ -60,7 +66,6 @@ details summary{cursor:pointer}
     <h2>How it is scored</h2>
     <p>The gears final is adaptive, like the programming final. Every student starts with a Level 2 question. A right answer makes the next question a level harder, a wrong one a level easier. It stops once the estimate is clear (6 to 20 questions, usually 6 to 13). The grade is that estimate rounded to a whole number; the exact estimate is shown too. Students do not see right or wrong until the end.</p>
     <p>Questions come from the same bank as the gears practice page. Most get new numbers every time. Each computer gets one attempt. To let a student start over, open the final on that computer, open "Teacher only: start over", and type your Robot Field Sim Teacher settings PIN.</p>
-    <p>Student link (give it out on test day; it is not on the resources page): <b>gears-final.html</b></p>
   </section>
 </main>
 <script src="robotics-gears/bank.js?v=2"></script>
@@ -94,6 +99,23 @@ function csv() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gears-final-results.csv'; a.click();
 }
 $('read').onclick = readCodes; $('csv').onclick = csv;
+
+// student links that carry the score sheet link (the same ?sheet= the Robot Field Sim student link uses)
+(function () {
+  const valid = u => /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(String(u).trim());
+  const base = location.href.replace(/[^/]*([?#].*)?$/, '');
+  const inp = document.getElementById('sheetIn'), out = document.getElementById('links');
+  try { const s = JSON.parse(localStorage.getItem('rfs.sheet') || '""'); if (valid(s)) inp.value = s; } catch (e) {}
+  const show = () => {
+    const u = inp.value.trim();
+    if (!u) { out.innerHTML = '<span class="muted">Paste the link to see the student links.</span>'; return; }
+    if (!valid(u)) { out.innerHTML = '<span class="bad">That is not a score sheet web app link. It starts with https://script.google.com/ and ends with /exec.</span>'; return; }
+    const q = 'sheet=' + encodeURIComponent(u);
+    out.innerHTML = [['Programming Final', base + 'robot-field-sim.html?final=1&' + q], ['Gears Final', base + 'gears-final.html?' + q]]
+      .map(([n, l]) => `<div><b>${n}:</b><br><a href="${l.replace(/"/g, '&quot;')}" target="_blank" rel="noopener" style="word-break:break-all">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a></div>`).join('');
+  };
+  inp.addEventListener('input', show); show();
+})();
 </script>
 </body>
 </html>

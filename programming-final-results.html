@@ -50,6 +50,12 @@ details summary{cursor:pointer}
     <p class="muted">Paste the RP- codes students turned in (one per line, or a whole column copied from a sheet). Each code is checked so a typo or a changed score shows as <span class="bad">not valid</span>.</p>
   </header>
   <section class="panel">
+    <h2>Student links for test day</h2>
+    <p class="muted">Paste your score sheet's web app link (the one that ends in /exec). The links below send each student's progress and grade to the <b>Finals</b> tab of your score sheet while they work. Keep that tab open to watch. The turn-in code is still the backup.</p>
+    <input id="sheetIn" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false" aria-label="Score sheet web app link" style="font:.9rem ui-monospace,Consolas,monospace;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%">
+    <div id="links" class="small" style="display:grid;gap:6px"></div>
+  </section>
+  <section class="panel">
     <textarea id="codes" placeholder="RP041G0-1VBW0-…" spellcheck="false" aria-label="Result codes"></textarea>
     <div class="btns"><button type="button" id="read">Read the codes</button><button type="button" class="secondary" id="csv" disabled>Download CSV</button><span class="muted small" id="count"></span></div>
   </section>
@@ -95,6 +101,23 @@ function csv() {
 }
 $('read').onclick = readCodes; $('csv').onclick = csv;
 $('vers').innerHTML = [1, 2, 3, 4].map(lv => `<p style="margin-top:8px"><b>Level ${lv}: ${esc(R.LEVEL_NAMES[lv])}</b></p><ol style="margin:4px 0">${[1, 2, 3, 4, 5, 6].map(v => `<li>${esc(R.describe(lv, v))}</li>`).join('')}</ol>`).join('');
+
+// student links that carry the score sheet link (the same ?sheet= the Robot Field Sim student link uses)
+(function () {
+  const valid = u => /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(String(u).trim());
+  const base = location.href.replace(/[^/]*([?#].*)?$/, '');
+  const inp = document.getElementById('sheetIn'), out = document.getElementById('links');
+  try { const s = JSON.parse(localStorage.getItem('rfs.sheet') || '""'); if (valid(s)) inp.value = s; } catch (e) {}
+  const show = () => {
+    const u = inp.value.trim();
+    if (!u) { out.innerHTML = '<span class="muted">Paste the link to see the student links.</span>'; return; }
+    if (!valid(u)) { out.innerHTML = '<span class="bad">That is not a score sheet web app link. It starts with https://script.google.com/ and ends with /exec.</span>'; return; }
+    const q = 'sheet=' + encodeURIComponent(u);
+    out.innerHTML = [['Programming Final', base + 'robot-field-sim.html?final=1&' + q], ['Gears Final', base + 'gears-final.html?' + q]]
+      .map(([n, l]) => `<div><b>${n}:</b><br><a href="${l.replace(/"/g, '&quot;')}" target="_blank" rel="noopener" style="word-break:break-all">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a></div>`).join('');
+  };
+  inp.addEventListener('input', show); show();
+})();
 </script>
 </body>
 </html>
