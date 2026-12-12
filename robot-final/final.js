@@ -13,7 +13,7 @@
   if (!Q.has('final') || !window.RFINAL) return;
   const PRACTICE = Q.get('final') === 'practice' || Q.has('practice');
   const R = window.RFINAL;
-  const XLOCK = false;      // testing mode while false: anyone can start a new attempt. (No start code or PIN yet: Jason 2026-12-02.)
+  const XLOCK = true;       // graded final: one attempt per computer. Only the teacher settings PIN starts it over (2026-12-12, before the real final).
   const XCHECKS = 3;        // checks per task in the graded final. Practice: unlimited.
   const KEY = PRACTICE ? 'rfs-final-practice-v2' : 'rfs-final-v2', ATT = 'rfs-final-attempts';
   const PFX = PRACTICE ? 'pfin' : 'fin';
@@ -64,12 +64,12 @@
     const T = d => d === 'left' ? 'left' : 'right';
     if (lv === 1) return { goal: 'Drive the dashed route. Stop on the green square.',
       steps: [`Drive forward ${p.A} mm.`, `Turn ${T(p.first)} 90 degrees.`, `Drive forward ${p.B} mm.`, `Turn ${T(other(p.first))} 90 degrees.`, `Drive forward ${p.C} mm.`, 'The robot must end on the green square.'] };
-    if (lv === 2) return { goal: `Drive until {B1} (the Bumper) hits the wall. Then back up ${p.R} mm${p.turn ? ` and turn ${p.turn} 90 degrees` : ' and stop'}.`,
-      steps: ['The wall moves! The test puts it in 3 different places, so let the Bumper tell you when you get there.', 'Drive forward until {B1} is pressed.', 'Stop driving right away (don\'t keep pushing the wall).', `Back up (drive reverse) ${p.R} mm.`, ...(p.turn ? [`Turn ${p.turn} 90 degrees.`] : [])] };
-    if (lv === 3) return { goal: `Drive forward until {COLOR} (the Color sensor) sees ${p.target}. Stop on the ${p.target} square. Then ${p.turn ? `turn ${p.turn} 90 degrees` : `back up ${p.R} mm`}.`,
+    if (lv === 2) return { goal: `Drive until {B1} hits the wall. Then back up ${p.R} mm${p.turn ? ` and turn ${p.turn} 90 degrees` : ' and stop'}.`,
+      steps: ['The wall moves! The test puts it in 3 different places, so let {B1} tell you when you get there.', 'Drive forward until {B1} is pressed.', 'Stop driving right away (don\'t keep pushing the wall).', `Back up (drive reverse) ${p.R} mm.`, ...(p.turn ? [`Turn ${p.turn} 90 degrees.`] : [])] };
+    if (lv === 3) return { goal: `Drive forward until {COLOR} sees ${p.target}. Stop on the ${p.target} square. Then ${p.turn ? `turn ${p.turn} 90 degrees` : `back up ${p.R} mm`}.`,
       steps: ['The colors switch places! The test runs 3 times, with the squares in a different order each time.', `Drive forward until {COLOR} detects ${p.target}.`, `Stop driving on the ${p.target} square.`, p.turn ? `Turn ${p.turn} 90 degrees.` : `Back up (drive reverse) ${p.R} mm.`] };
-    return { goal: `Read the color sign. Turn the way it says. Drive until {B1} (the Bumper) hits the wall, then back up ${p.D} mm.`,
-      steps: ['Drive forward until {COLOR} (the Color sensor) sees the sign (the colored square).', `${cap(p.a)} sign: turn ${p.aDir} 90 degrees. ${cap(p.b)} sign: turn ${other(p.aDir)} 90 degrees.`,
+    return { goal: `Read the color sign. Turn the way it says. Drive until {B1} hits the wall, then back up ${p.D} mm.`,
+      steps: ['Drive forward until {COLOR} sees the sign (the colored square).', `${cap(p.a)} sign: turn ${p.aDir} 90 degrees. ${cap(p.b)} sign: turn ${other(p.aDir)} 90 degrees.`,
         'Drive toward the wall until {B1} is pressed. Stop right away.', `Back up (drive reverse) ${p.D} mm.`, 'The test runs 4 times. It changes the sign color and moves the side walls.'] };
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -334,8 +334,8 @@
         h += resultHTML(r, PRACTICE);
         if (PRACTICE) h += howHTML(t.lv, t.v, !t.ok);
         if (PRACTICE && X.adone) {
-          const est = R.score(doneTasks());
-          h += `<div class="score s${Math.round(est)}"><b>Practice level: ${est.toFixed(1)} out of 4</b><span>That is about where the real final would put you today. Practice the level ${Math.min(4, Math.floor(est) + 1)} tasks with "Pick a level" to move up.</span></div><div class="row"><button class="btn go" type="button" id="finAgain">Start a new practice run</button></div>`;
+          const est = Math.round(R.score(doneTasks()));
+          h += `<div class="score s${est}"><b>Practice level: ${est} out of 4</b><span>That is about where the real final would put you today.${est < 4 ? ` To move up, practice Level ${est + 1} with "Pick a level".` : ''}</span></div><div class="row"><button class="btn go" type="button" id="finAgain">Start a new practice run</button></div>`;
         } else h += `<div class="row"><button class="btn go" type="button" id="finNext">Next task →</button></div>`;
       } else {
         const left = XCHECKS - t.checks.length;
@@ -441,16 +441,22 @@
     };
   }
   function doneScreen() {
-    const sc = R.score(doneTasks());
+    const sc = Math.round(R.score(doneTasks()));   // whole number for students; the teacher page shows the exact estimate too
     const rows = doneTasks().map((t, i) => `<tr><td>Task ${i + 1}</td><td>Level ${t.lv}: ${esc(R.LEVEL_NAMES[t.lv])}</td><td>${t.ok ? '✓ done' : t.early ? '✗ moved on' : '✗ not done'}</td><td>best check ${t.best}/4</td></tr>`).join('');
     overlay(`<h2 style="font-family:var(--display);font-size:26px;margin:0">You're done, ${esc(X.name.split(', ')[1] || X.name)}!</h2>
-      <p>Your level: <span class="big">${sc.toFixed(1)}</span> out of 4</p><table>${rows}</table>
+      <p>Your level: <span class="big">${sc}</span> out of 4</p><table>${rows}</table>
       <p><b>Turn in this code</b> the way Mr. Brown tells you. Copy it exactly.</p>
       <div class="code" id="fCode">${X.code}</div>
       <div><button class="btn primary" type="button" id="fCopy">Copy the code</button></div>
-      <details><summary style="font-size:12.5px;color:var(--muted);cursor:pointer">${XLOCK ? 'Teacher: reset this computer' : 'Start a new attempt (testing mode)'}</summary><div style="margin-top:8px"><button class="btn" type="button" id="fReset">Start over</button></div></details>`);
+      <details><summary style="font-size:12.5px;color:var(--muted);cursor:pointer">${XLOCK ? 'Teacher only: start over on this computer' : 'Start a new attempt (testing mode)'}</summary><div class="row" style="margin-top:8px">${XLOCK ? '<input id="fPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:130px">' : ''}<button class="btn" type="button" id="fReset">Start over</button><span class="err" id="fPinErr"></span></div></details>`);
     $('fCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(X.code).then(() => { $('fCopy').textContent = '✓ Copied'; }, () => {}); };
-    $('fReset').onclick = () => { if (XLOCK) return; try { localStorage.removeItem(KEY); } catch (e) {} X = null; startScreen(); };
+    $('fReset').onclick = async () => {
+      if (XLOCK) {   // the same PIN as Teacher settings (only its hash is in the page)
+        let good = false; try { good = (await pinHash($('fPin').value.trim())) === TEACHER_PIN_HASH; } catch (e) { good = false; }
+        if (!good) { $('fPinErr').textContent = "That PIN isn't right."; return; }
+      }
+      try { localStorage.removeItem(KEY); } catch (e) {} X = null; startScreen();
+    };
   }
   document.addEventListener('visibilitychange', () => { if (!PRACTICE && X && !X.done && document.hidden) { X.leaves = (X.leaves || 0) + 1; save(); } });
 
