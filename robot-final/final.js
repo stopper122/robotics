@@ -235,7 +235,7 @@
     if (PRACTICE || !window.FSEND || !X || !X.name) return;
     if (!X.sid) { X.sid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); save(); }
     const dt = doneTasks(), t = curTask(), done = !!X.done;
-    FSEND.update({ id: X.sid, exam: 'Programming', name: X.name, period: X.period, status: done ? 'Done' : 'Working',
+    FSEND.update({ id: X.sid, exam: 'Programming', name: X.name, period: X.period, studentId: X.studentId || '', status: done ? 'Done' : 'Working',
       now: done ? (R.finished(dt) ? 'Finished' : `Ended early after ${dt.length} task${dt.length === 1 ? '' : 's'} (grade is less sure)`) : t ? `Task ${X.tasks.length}: Level ${t.lv} (${R.LEVEL_NAMES[t.lv]}), ${t.checks.length} of ${XCHECKS} checks used` : 'Starting',
       sofar: dt.map(x => `L${x.lv}${x.ok ? '✓' : '✗'}`).join(' '), grade: done ? Math.round(R.score(dt)) : '', exact: done ? R.score(dt) : '',
       start: X.start, minutes: Math.round(((X.end || Date.now()) - X.start) / 60000), leaves: X.leaves || 0, attempt: X.attempt || 1, result: done ? X.code : '' });
@@ -433,6 +433,7 @@
       <ul style="margin:0;padding-left:20px;line-height:1.5"><li>Run your program as many times as you want.</li><li>When it works, press <b>Check my program</b>. The check runs it on test fields that change (walls move, colors switch places, signs change). A check that scores <b>4</b> finishes the task. You get <b>${XCHECKS} checks per task</b>.</li><li>Stuck? You can move on to the next task. It counts as not done.</li><li>At the end you get a code. Turn it in.</li></ul>
       <div class="two"><label>Last name<input id="fLast" autocomplete="off"></label><label>First name<input id="fFirst" autocomplete="off"></label></div>
       <label>Class period<select id="fPer"><option value="">Choose…</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(p => `<option value="${p}">Period ${p}</option>`).join('')}</select></label>
+      <label>Student ID<input id="fSid" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="the number on your school ID"></label>
       <p class="err" id="fErr"></p>
       <div><button class="btn go" type="button" id="fStart" style="font-size:16px;padding:10px 18px">Start the final</button></div>
       <p style="font-size:12.5px;color:var(--muted)">Want to warm up first? Use the <a href="?final=practice">practice version</a>.</p>`);
@@ -440,9 +441,11 @@
       const last = $('fLast').value.trim(), first = $('fFirst').value.trim(), per = +$('fPer').value;
       if (!last || !first) return $('fErr').textContent = 'Type your last and first name.';
       if (!per) return $('fErr').textContent = 'Choose your class period.';
+      const studentId = $('fSid').value.replace(/\s+/g, '').slice(0, 20);
+      if (!studentId) return $('fErr').textContent = 'Type your student ID.';
       const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
       const name = `${last}, ${first}`.slice(0, 40), start = Date.now();
-      X = { name, period: per, start, attempt: att, leaves: 0, seed: name + '|' + start, tasks: [], done: false, sid: 'p' + start.toString(36) + Math.random().toString(36).slice(2, 8) };
+      X = { name, period: per, studentId, start, attempt: att, leaves: 0, seed: name + '|' + start, tasks: [], done: false, sid: 'p' + start.toString(36) + Math.random().toString(36).slice(2, 8) };
       save();
       // a fresh robot and a fresh program for the final, even if someone used this computer before
       delete LEVEL_PROGS[TASK_ID]; LS.set('rfs.levelprogs', LEVEL_PROGS);
