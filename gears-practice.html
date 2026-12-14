@@ -120,7 +120,10 @@ body{padding-bottom:90px}
 const SECTIONS = [
   { key:'r', name:'Gears', on:true, blurb:'Gear ratios, driver and driven gears, direction, idlers, speed vs. torque, rpm, and compound gear trains, using the gears in our robot kit (12T, 24T, 36T, 48T, 60T).' },
 ];
-const SET_LEN = 12, STORE = 'robotics-gears-practice-v1';
+// Adaptive set: keeps asking until the 0-4 level is clear (Jason 2026-12-12: work until it homes in on the level).
+// Stops after MIN_Q to MAX_Q questions, once the ability curve is narrow (FX.spread <= SURE). Simulated: ~8-13 questions, level right ~97% of the time.
+const MIN_Q = 6, MAX_Q = 20, SURE = 0.5, STORE = 'robotics-gears-practice-v1';
+const setDone = resp => resp.length >= MAX_Q || (resp.length >= MIN_Q && FX.spread(resp) <= SURE);
 const app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let D; try { D = JSON.parse(localStorage.getItem(STORE)) || {}; } catch(e){ D = {}; }
@@ -198,7 +201,7 @@ function renderHome(){
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2>${sec.name}</h2>${sec.on ? '' : '<span class="pill">Coming soon</span>'}</div>
     <p class="muted">${sec.blurb}</p>
     ${sec.on ? `
-    <div class="btnrow"><button data-go="${sec.key}" data-mode="adaptive">Adaptive set (${SET_LEN} questions, like the final)</button></div>
+    <div class="btnrow"><button data-go="${sec.key}" data-mode="adaptive">Adaptive set (like the final: it keeps going until it knows your level)</button></div>
     <div class="btnrow"><span class="muted small" style="align-self:center">Or practice one level:</span>${[1,2,3,4].map(L => `<button class="secondary" data-go="${sec.key}" data-mode="${L}">Level ${L}</button>`).join('')}</div>
     <h3>Your diagnostics</h3>${diagHTML(sec)}` : ''}
   </section>`).join('')}
@@ -210,11 +213,11 @@ function renderHome(){
 function renderQ(){
   const sec = SECTIONS.find(x => x.key === S.part), it = BYID[S.cur.id], Q = FX.render(it, S.cur.seed), c = S.cur;
   const n = S.resp.length + (c.checked ? 0 : 1);
-  const head = S.mode === 'adaptive' ? `Adaptive set · Question ${Math.min(n, SET_LEN)} of ${SET_LEN}` : `Level ${S.mode} practice · ${S.resp.length} answered`;
+  const head = S.mode === 'adaptive' ? `Adaptive set · Question ${n}` : `Level ${S.mode} practice · ${S.resp.length} answered`;
   const dots = S.resp.map(r => `<span class="${r.ok?'y':'n'}">${r.ok?'✓':'✗'}</span>`).join('');
   app.innerHTML = `
   <div class="progress"><span class="eyebrow">${sec.name} practice · ${head} · L${it.lv}</span>
-    ${S.mode === 'adaptive' ? `<div class="bar"><i style="width:${(S.resp.length/SET_LEN*100).toFixed(1)}%"></i></div>` : ''}</div>
+    </div>
   <section class="panel">
     <p class="qtext">${Q.q}</p>
     ${Q.svg ? `<div class="fig">${Q.svg}</div>` : ''}
@@ -224,7 +227,7 @@ function renderQ(){
     ${c.checked ? `<div class="fb ${c.picked===Q.correct?'ok':'no'}"><b>${c.picked===Q.correct?'✓ Correct!':'✗ Not quite. The correct answer is '+'ABCD'[Q.correct]+'.'}</b>${Q.why?`<div class="why"><b>Why:</b> ${Q.why}</div>`:''}</div>` : ''}
     <div class="actions">
       <button class="secondary" id="quit">${S.mode === 'adaptive' ? 'Quit set' : 'Done practicing'}</button>
-      ${c.checked ? `<button id="next">${S.mode === 'adaptive' && S.resp.length >= SET_LEN ? 'See my results' : 'Next question'}</button>` : `<button id="check" ${c.picked<0?'disabled':''}>Check answer</button>`}
+      ${c.checked ? `<button id="next">${S.mode === 'adaptive' && setDone(S.resp) ? 'See my results' : 'Next question'}</button>` : `<button id="check" ${c.picked<0?'disabled':''}>Check answer</button>`}
     </div>
     ${dots ? `<div class="dots" aria-label="answers so far">${dots}</div>` : ''}
   </section>`;
@@ -238,16 +241,16 @@ function renderQ(){
     renderQ();
   };
   const nx = document.getElementById('next');
-  if (nx) nx.onclick = () => { if (S.mode === 'adaptive' && S.resp.length >= SET_LEN) { S.view = 'done'; render(); } else { newQ(); renderQ(); } scrollTo(0,0); };
+  if (nx) nx.onclick = () => { if (S.mode === 'adaptive' && setDone(S.resp)) { S.view = 'done'; render(); } else { newQ(); renderQ(); } scrollTo(0,0); };
   document.getElementById('quit').onclick = () => { S.view = S.resp.length ? 'done' : 'home'; render(); scrollTo(0,0); };
 }
 function renderDone(){
   const sec = SECTIONS.find(x => x.key === S.part), right = S.resp.filter(r => r.ok).length;
-  const lvl = S.mode === 'adaptive' && S.resp.length >= 4 ? FX.score(S.resp) : null;
+  const lvl = S.mode === 'adaptive' && setDone(S.resp) ? Math.round(FX.score(S.resp)) : null;
   app.innerHTML = `
   <header style="display:grid;gap:8px"><span class="eyebrow">${sec.name} practice · Finished</span><h1>${right} of ${S.resp.length} right</h1></header>
   <section class="panel">
-    ${lvl != null ? `<div><div class="muted small">Level for this set (0 to 4, scored like the final)</div><div class="big">${lvl.toFixed(1)}</div></div>` : ''}
+    ${lvl != null ? `<div><div class="muted small">Your level for this set (0 to 4, scored like the final)</div><div class="big">${lvl}</div></div>` : S.mode === 'adaptive' ? '<p class="muted">You stopped before the set knew your level. Finish a whole set to see your level.</p>' : ''}
     <ol class="topics" style="list-style:none">${S.resp.map((r,i) => `<li><span>${i+1}. ${esc(r.topic)} <span class="muted small">L${r.lv}</span></span><b style="color:${r.ok?'var(--ok)':'var(--warn)'}">${r.ok?'✓':'✗'}</b></li>`).join('')}</ol>
     <div class="btnrow"><button id="again">Practice again</button><button class="secondary" id="home">Back to practice home</button></div>
   </section>
