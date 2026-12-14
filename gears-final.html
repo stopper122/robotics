@@ -147,7 +147,7 @@ function report(){
   if (!X || !window.FSEND) return;
   if (!X.sid) { X.sid = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); save(); }
   const done = !!X.done;
-  FSEND.update({ id: X.sid, exam: 'Gears', name: X.name, period: X.period, status: done ? 'Done' : 'Working',
+  FSEND.update({ id: X.sid, exam: 'Gears', name: X.name, period: X.period, studentId: X.studentId || '', status: done ? 'Done' : 'Working',
     now: done ? 'Finished' : `Question ${X.resp.length + 1}`, sofar: X.resp.map(r => `L${r.lv}${r.ok ? '✓' : '✗'}`).join(' '),
     grade: done ? Math.round(FX.score(X.resp)) : '', exact: done ? FX.score(X.resp) : '', start: X.start,
     minutes: Math.round(((X.end || Date.now()) - X.start) / 60000), leaves: X.leaves || 0, attempt: X.attempt || 1, result: done ? X.code : '' });
@@ -184,6 +184,7 @@ function renderStart(){
     </ul>
     <div class="row"><label>Last name<input id="fLast" autocomplete="off"></label><label>First name<input id="fFirst" autocomplete="off"></label></div>
     <label>Class period<select id="fPer"><option value="">Choose…</option>${[1,2,3,4,5,6,7,8].map(p => `<option value="${p}">Period ${p}</option>`).join('')}</select></label>
+    <label>Student ID<input id="fSid" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="the number on your school ID"></label>
     <p class="err" id="fErr"></p>
     <div><button id="fStart">Start the test</button></div>
   </section>`;
@@ -191,8 +192,10 @@ function renderStart(){
     const last = document.getElementById('fLast').value.trim(), first = document.getElementById('fFirst').value.trim(), per = +document.getElementById('fPer').value;
     if (!last || !first) return document.getElementById('fErr').textContent = 'Type your last and first name.';
     if (!per) return document.getElementById('fErr').textContent = 'Choose your class period.';
+    const studentId = document.getElementById('fSid').value.replace(/\s+/g, '').slice(0, 20);
+    if (!studentId) return document.getElementById('fErr').textContent = 'Type your student ID.';
     const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
-    X = { name: `${last}, ${first}`.slice(0, 40), period: per, start: Date.now(), attempt: att, leaves: 0, resp: [], calc: [], done: false };
+    X = { name: `${last}, ${first}`.slice(0, 40), period: per, studentId, start: Date.now(), attempt: att, leaves: 0, resp: [], calc: [], done: false };
     X.sid = 'g' + X.start.toString(36) + Math.random().toString(36).slice(2, 8);
     newQ(); report(); render(); scrollTo(0, 0);
   };

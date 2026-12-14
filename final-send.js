@@ -3,7 +3,7 @@
    The sheet link comes from the student link (?sheet=...) or the one this computer already has from the Robot Field Sim.
    Every update waits in this browser until the sheet says it got it, so a dropped connection loses nothing.
    The turn-in code is still shown as a backup. Nothing about students is stored on the website itself.
-   FSEND.update(row)  row: {id, exam, name, period, status: 'Working'|'Done', now, sofar, grade, exact, start, minutes, leaves, attempt, result}
+   FSEND.update(row)  row: {id, exam, name, period, studentId, status: 'Working'|'Done', now, sofar, grade, exact, start, minutes, leaves, attempt, result}
    FSEND.watch(el, id)  shows "sent" / "sending" for a finished final in el */
 (function (G) {
   'use strict';
