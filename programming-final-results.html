@@ -49,6 +49,7 @@ details summary{cursor:pointer}
     <h1>Programming Final Results</h1>
     <p class="muted">Paste the RP- codes students turned in (one per line, or a whole column copied from a sheet). Each code is checked so a typo or a changed score shows as <span class="bad">not valid</span>.</p>
   </header>
+  <section class="panel" id="live"></section>
   <section class="panel">
     <h2>Student links for test day</h2>
     <p class="muted">Paste your score sheet's web app link (the one that ends in /exec). The links below send each student's progress and grade to the <b>Finals</b> tab of your score sheet while they work. Keep that tab open to watch. The turn-in code is still the backup.</p>
@@ -60,7 +61,7 @@ details summary{cursor:pointer}
     <div class="btns"><button type="button" id="read">Read the codes</button><button type="button" class="secondary" id="csv" disabled>Download CSV</button><span class="muted small" id="count"></span></div>
   </section>
   <section class="panel" id="out" hidden>
-    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Grade (0-4)</th><th>Tasks in order</th><th>Time</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Grade (0-4)</th><th>Tasks in order</th><th>Time</th><th>In the sheet?</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
   </section>
   <section class="panel">
     <h2>How it is scored</h2>
@@ -71,6 +72,7 @@ details summary{cursor:pointer}
   </section>
 </main>
 <script src="robot-final/tasks.js?v=3"></script>
+<script src="finals-live.js?v=1"></script>
 <script>
 'use strict';
 const R = window.RFINAL, $ = id => document.getElementById(id);
@@ -85,9 +87,9 @@ function readCodes() {
   $('count').textContent = `${list.length} code${list.length === 1 ? '' : 's'} read`;
   $('csv').disabled = !list.length; $('out').hidden = !list.length;
   $('rows').innerHTML = list.map(({ code, d }) => {
-    if (!d.ok || !d.tasks) return `<tr><td colspan="5" class="bad">This code could not be read${d.ok && !d.tasks ? ' (made by an older test version of the final)' : ''}.</td><td class="small">${esc(code)}</td></tr>`;
+    if (!d.ok || !d.tasks) return `<tr><td colspan="6" class="bad">This code could not be read${d.ok && !d.tasks ? ' (made by an older test version of the final)' : ''}.</td><td class="small">${esc(code)}</td></tr>`;
     const tasks = d.tasks.map((t, i) => `<li><b class="${t.ok ? 'good' : 'bad'}">${t.ok ? '✓' : '✗'}</b> Level ${t.lv} <span class="v">v${t.v}: ${esc(R.describe(t.lv, t.v))}</span><br><span class="v">best check ${t.best}/4 after ${t.nChecks} check${t.nChecks === 1 ? '' : 's'}${t.early ? ', moved on' : ''}</span></li>`).join('');
-    return `<tr><td><b>${esc(d.name)}</b>${d.valid ? '' : '<br><span class="bad">not valid</span>'}${d.attempt > 1 ? `<br><span class="muted small">attempt ${d.attempt} on that computer</span>` : ''}</td><td>${d.period}</td><td><span class="score">${Math.round(d.score)}</span><br><span class="muted small">exact: ${d.score.toFixed(1)}</span></td><td class="lv"><ol style="margin:0;padding-left:18px">${tasks}</ol></td><td class="small">${d.start.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${d.minutes} min${d.leaves ? `<br>left the page ${d.leaves}×` : ''}</td><td class="small" style="word-break:break-all;max-width:150px">${esc(code)}</td></tr>`;
+    return `<tr><td><b>${esc(d.name)}</b>${d.valid ? '' : '<br><span class="bad">not valid</span>'}${d.attempt > 1 ? `<br><span class="muted small">attempt ${d.attempt} on that computer</span>` : ''}</td><td>${d.period}</td><td><span class="score">${Math.round(d.score)}</span><br><span class="muted small">exact: ${d.score.toFixed(1)}</span></td><td class="lv"><ol style="margin:0;padding-left:18px">${tasks}</ol></td><td class="small">${d.start.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${d.minutes} min${d.leaves ? `<br>left the page ${d.leaves}×` : ''}</td><td class="small">${(() => { if (!window.LIVE) return ''; const r = LIVE.find(d.name); return r && r.status === 'Done' ? `<span class="good">✓ Done in sheet</span><br>grade ${esc(r.grade)}` : `<span class="bad">${r ? 'Sheet says working' : 'Not in sheet'}</span><br><button type="button" class="secondary" data-save="${esc(code)}" style="padding:4px 10px;font-size:.85rem;margin-top:4px">Save to sheet</button>`; })()}</td><td class="small" style="word-break:break-all;max-width:150px">${esc(code)}</td></tr>`;
   }).join('');
 }
 function csv() {
@@ -118,6 +120,20 @@ $('vers').innerHTML = [1, 2, 3, 4].map(lv => `<p style="margin-top:8px"><b>Level
   };
   inp.addEventListener('input', show); show();
 })();
+
+const EXAM_NAME = 'Programming';
+const ROWFOR = (code, d) => ({ name: d.name, period: d.period, grade: Math.round(d.score), exact: d.score, sofar: d.tasks.map(t => `L${t.lv}${t.ok ? '✓' : '✗'}`).join(' '), start: +d.start, minutes: d.minutes, leaves: d.leaves, attempt: d.attempt, result: code });
+
+// backup codes: put a code's result in the score sheet (Finals tab) when the live tracker doesn't show that student done
+document.getElementById('rows').addEventListener('click', async e => {
+  const b = e.target.closest('[data-save]'); if (!b) return;
+  const x = LAST.find(v => v.code === b.dataset.save); if (!x || !x.d.ok) return;
+  if (!x.d.valid && !confirm('This code is NOT valid (it may have a typo or was changed). Save it anyway?')) return;
+  b.disabled = true; b.textContent = 'Saving…';
+  try { await LIVE.saveCode(ROWFOR(x.code, x.d)); readCodes(); }
+  catch (err) { b.disabled = false; b.textContent = 'Save to sheet'; alert('Not saved: ' + err.message); }
+});
+LIVE.init({ exam: EXAM_NAME, mount: document.getElementById('live'), onChange: () => { if (LAST.length) readCodes(); } });
 </script>
 </body>
 </html>
