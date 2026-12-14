@@ -63,6 +63,7 @@ details summary{cursor:pointer}
   <section class="panel" id="out" hidden>
     <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Grade (0-4)</th><th>Questions in order</th><th>Time</th><th>In the sheet?</th><th>Code</th></tr></thead><tbody id="rows"></tbody></table></div>
   </section>
+  <section class="panel" id="qview" hidden></section>
   <section class="panel">
     <h2>How it is scored</h2>
     <p>The gears final is adaptive, like the programming final. Every student starts with a Level 2 question. A right answer makes the next question a level harder, a wrong one a level easier. It stops once the estimate is clear (6 to 20 questions, usually 6 to 13). The grade is that estimate rounded to a whole number; the exact estimate is shown too. Students do not see right or wrong until the end.</p>
@@ -88,7 +89,7 @@ function readCodes() {
   $('csv').disabled = !list.length; $('out').hidden = !list.length;
   $('rows').innerHTML = list.map(({ code, d }) => {
     if (!d.ok) return `<tr><td colspan="6" class="bad">This code could not be read.</td><td class="small">${esc(code)}</td></tr>`;
-    const qs = d.resp.map(r => `<li><b class="${r.ok ? 'good' : 'bad'}">${r.ok ? '✓' : '✗'}</b> Level ${r.lv} <span class="v">${esc(r.topic)}</span></li>`).join('');
+    const qs = d.resp.map(r => `<li><b class="${r.ok ? 'good' : 'bad'}">${r.ok ? '✓' : '✗'}</b> Level ${r.lv} <span class="v">${esc(r.topic)}</span> <button type="button" class="secondary" data-q="${esc(r.id)}" style="padding:1px 8px;font-size:.78rem">Show</button></li>`).join('');
     return `<tr><td><b>${esc(d.name)}</b>${d.valid ? '' : '<br><span class="bad">not valid</span>'}${d.attempt > 1 ? `<br><span class="muted small">attempt ${d.attempt} on that computer</span>` : ''}</td><td>${d.period}</td><td><span class="score">${Math.round(d.score)}</span><br><span class="muted small">exact: ${d.score.toFixed(1)}</span></td><td class="lv"><ol style="margin:0;padding-left:18px">${qs}</ol></td><td class="small">${d.start.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}<br>${d.minutes} min${d.leaves ? `<br>left the page ${d.leaves}×` : ''}</td><td class="small">${(() => { if (!window.LIVE) return ''; const r = LIVE.find(d.name); return r && r.status === 'Done' ? `<span class="good">✓ Done in sheet</span><br>grade ${esc(r.grade)}` : `<span class="bad">${r ? 'Sheet says working' : 'Not in sheet'}</span><br><button type="button" class="secondary" data-save="${esc(code)}" style="padding:4px 10px;font-size:.85rem;margin-top:4px">Save to sheet</button>`; })()}</td><td class="small" style="word-break:break-all;max-width:150px">${esc(code)}</td></tr>`;
   }).join('');
 }
@@ -132,6 +133,27 @@ document.getElementById('rows').addEventListener('click', async e => {
   catch (err) { b.disabled = false; b.textContent = 'Save to sheet'; alert('Not saved: ' + err.message); }
 });
 LIVE.init({ exam: EXAM_NAME, mount: document.getElementById('live'), onChange: () => { if (LAST.length) readCodes(); } });
+
+// Review a question with a student: the question, the right answer and why (from the question bank).
+// The code saves which question each one was and if it was right, but not the numbers the student saw or the answer
+// they picked, so a question with changing numbers is shown with example numbers.
+const BANKBYID = {}; RGEARS.items.forEach(it => BANKBYID[it.id] = it);
+function showQ(id, seed = 12345) {
+  const it = BANKBYID[id], v = document.getElementById('qview'); if (!it) return;
+  const Q = FX.render(it, seed);
+  v.hidden = false;
+  v.innerHTML = `<h2>Level ${it.lv}: ${esc(it.topic)}</h2>
+    ${it.gen ? '<p class="muted small">This question gets new numbers every time. These are example numbers, not the exact ones the student saw. The idea and the steps are the same.</p>' : '<p class="muted small">This question is the same every time: this is exactly what the student saw (the answer letters may have been in a different order).</p>'}
+    <p style="font-size:1.05rem">${Q.q}</p>${Q.svg ? `<div style="max-width:520px">${Q.svg}</div>` : ''}
+    <ol type="A" style="margin:0">${Q.choices.map((c, i) => `<li style="${i === Q.correct ? 'font-weight:700;color:var(--ok)' : ''}">${c}${i === Q.correct ? ' ✓ right answer' : ''}</li>`).join('')}</ol>
+    ${Q.why ? `<p><b>Why:</b> ${Q.why}</p>` : ''}
+    <div class="btns">${it.gen ? '<button type="button" class="secondary" id="qNew">Other example numbers</button>' : ''}<button type="button" class="secondary" id="qClose">Close</button></div>`;
+  const nb = document.getElementById('qNew');
+  if (nb) nb.onclick = () => showQ(id, seed + 7919);
+  document.getElementById('qClose').onclick = () => { v.hidden = true; };
+  v.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.getElementById('rows').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) showQ(b.dataset.q); });
 </script>
 </body>
 </html>
