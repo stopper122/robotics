@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* students use the beta page now: forward there (finals still run here) */ if (!/[?&]final=/.test(location.search)) location.replace("robot-field-sim-beta.html" + location.search + location.hash);</script>
 <script src="https://stopper122.github.io/pre-engineering/access/guard.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Robot Field Simulator</title>
@@ -4155,7 +4156,7 @@ function openSignIn() {
           STUDENT = { name: s.name, cls: s.cls, code, pin }; LS.set("rfs.student", STUDENT);
           renderSignBtn(); log(`Signed in as ${s.name}.`);
           flushQueue();
-          if (!welcomeBack(j)) { renderTask(); hide("mSign"); }
+          askClaim(() => { if (!welcomeBack(j)) { renderTask(); hide("mSign"); } });
         }
       } catch (e) { err(e.message === "Failed to fetch" ? "Couldn't reach the score sheet. Check your internet, or ask your teacher." : e.message); }
       btn.disabled = false;
@@ -4163,9 +4164,28 @@ function openSignIn() {
   }
   show("mSign");
 }
+/* Scores done on this computer without signing in (for example on a page opened without the class link)
+   were never sent. When a student signs in, ask if those scores are theirs; if yes they are sent (marked in
+   the sheet's Attempts tab as claimed), if no they are cleared as before. */
+function askClaim(next) {
+  const owner = LS.get("rfs.scoresowner", "");
+  const keys = Object.keys(SCORES).filter(k => SCORES[k] && typeof SCORES[k].best === "number" && SCORES[k].best > 0);
+  if (owner !== "" || !keys.length) return next();
+  const modeName = { text: "Text blocks", cpp: "C++" };
+  const items = keys.map(k => { const i = k.indexOf(":"), m = i < 0 ? "" : k.slice(0, i), lv = LEVELS.find(l => l.id === (i < 0 ? k : k.slice(i + 1)));
+    return lv ? `<li>${esc(lv.name)}${modeName[m] ? " (" + modeName[m] + ")" : ""}: score ${SCORES[k].best}</li>` : ""; }).join("");
+  const body = document.getElementById("signBody"), foot = document.getElementById("signFoot");
+  body.innerHTML = `<p><b>This computer has scores that did not go to your teacher.</b></p><p>Someone did these levels here without signing in:</p><ul>${items}</ul><p>Did <b>you</b> do them?</p>`;
+  foot.innerHTML = `<button class="btn primary" type="button" id="sClaimYes">Yes, I did them</button><button class="btn" type="button" id="sClaimNo">No</button>`;
+  document.getElementById("sClaimYes").onclick = () => { LS.set("rfs.scoresowner", STUDENT.name); LS.set("rfs.claimed", keys); next(); };
+  document.getElementById("sClaimNo").onclick = () => { clearScores(); next(); };
+}
 // send a Check my work result; if it fails, keep it and try again later
 async function reportScore(level, r) {
-  if (!sheetUrl()) return;
+  if (!sheetUrl()) {   // opened without the class link: tell the student, so they don't think it was sent
+    if (!/[?&]final=/.test(location.search) && CHECK_RESULT && CHECK_RESULT.level === level) { CHECK_RESULT.saved = "Not sent to your teacher. Open the simulator from your Google Classroom link, then sign in."; renderTask(); }
+    return;
+  }
   if (!STUDENT) { CHECK_RESULT.saved = "Sign in to send your scores to your teacher."; renderTask(); return; }
   const lv = LEVELS.find(l => l.id === level);
   const item = { action: "score", code: STUDENT.code, name: STUDENT.name, pin: STUDENT.pin, level: lv ? lv.name : level, mode: curMode(), score: r.score, said: r.said, hint: r.hint, program: projectJSON(), notes: notesText(level), real: !!S.realChecks, site: /^https:/.test(location.protocol) ? location.origin + location.pathname : "", at: Date.now() };
@@ -4889,7 +4909,7 @@ const sk = (id, m = curMode()) => m === "blocks" ? id : m + ":" + id;
 const passed = sc => !!sc && (sc.excused || sc.best >= 3);   // excused by the teacher, or a score of 3+
 /* Progress from the score sheet: a signed-in student's best scores (and last program) follow them to any computer.
    Scores in this browser belong to rfs.scoresowner; a different student signing in starts from their own sheet scores. */
-function clearScores() { Object.keys(SCORES).forEach(k => delete SCORES[k]); LS.set("rfs.scores", SCORES); LS.set("rfs.scoresowner", ""); LS.set("rfs.resent", {}); clearLevelProgs(); }
+function clearScores() { Object.keys(SCORES).forEach(k => delete SCORES[k]); LS.set("rfs.scores", SCORES); LS.set("rfs.scoresowner", ""); LS.set("rfs.resent", {}); LS.set("rfs.claimed", []); clearLevelProgs(); }
 // the Roster's Modes column: the coding modes this student may use (null = whatever the link allows)
 function setStudentModes(m) {
   const list = Array.isArray(m) && m.length ? m : null;
@@ -4926,7 +4946,7 @@ function resendMissing(byMode, hasModes) {
     const k = sk(l.id, m), v = sc === "EX" ? 99 : Number(sc);
     if (!(onSheet[k] >= v)) onSheet[k] = v;
   }
-  const tried = LS.get("rfs.resent", {}), q = LS.get("rfs.queue", []);
+  const tried = LS.get("rfs.resent", {}), q = LS.get("rfs.queue", []), claimed = LS.get("rfs.claimed", []);
   let added = 0;
   for (const [k, sc] of Object.entries(SCORES)) {
     if (!sc || sc.excused || typeof sc.best !== "number") continue;
@@ -4937,7 +4957,7 @@ function resendMissing(byMode, hasModes) {
     if (q.some(it => it.name === STUDENT.name && it.level === lv.name && (it.mode || "blocks") === m && it.score >= sc.best)) continue;
     const prog = m === "blocks" && typeof LEVEL_PROGS !== "undefined" && LEVEL_PROGS[id] ? LEVEL_PROGS[id].program : "";
     q.push({ action: "score", code: STUDENT.code, name: STUDENT.name, pin: STUDENT.pin, level: lv.name, mode: m, score: sc.best,
-      said: "Sent again: this score was saved on the student's computer but had not reached the sheet.", hint: "",
+      said: claimed.includes(k) ? "Done on a class computer without signing in. The student said it was theirs when they signed in." : "Sent again: this score was saved on the student's computer but had not reached the sheet.", hint: "",
       program: typeof prog === "string" ? prog : JSON.stringify(prog || ""), notes: "", real: false,
       site: /^https:/.test(location.protocol) ? location.origin + location.pathname : "", at: sc.at || Date.now() });
     tried[k] = sc.best; added++;
