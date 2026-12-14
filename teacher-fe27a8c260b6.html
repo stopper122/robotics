@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teacher Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;700&display=swap">
+<style>
+/* Mr. Brown's hidden teacher panel. Not linked from any page. Same look as the resources page.
+   Nothing secret lives here: the repo is public. Private links are saved only in this browser. */
+:root{
+  --bg:#f5f7fb; --surface:#ffffff; --ink:#15192a; --muted:#545c74; --line:#d9deea;
+  --accent:#2457d6; --accent-soft:#e3eafc;
+  --stu:#13804a; --stu-soft:#dcf3e6; --day:#b45309; --day-soft:#fdecd6; --tch:#b42318; --tch-soft:#fde2df;
+  --display:"Bricolage Grotesque","Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"Lexend","Verdana",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#10131d; --surface:#181c2a; --ink:#eef1f8; --muted:#a6aec4; --line:#2d3346;
+  --accent:#7ea2ff; --accent-soft:#1f2a4a;
+  --stu:#5fd398; --stu-soft:#16352a; --day:#f5b158; --day-soft:#3a2a12; --tch:#ff8a80; --tch-soft:#3d1c1a; color-scheme:dark }}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 16px 64px;display:grid;gap:26px}
+h1,h2,h3{font-family:var(--display);line-height:1.15;margin:0}
+h1{font-size:clamp(1.8rem,5vw,2.4rem);font-weight:800}
+h2{font-size:1.35rem;font-weight:800}
+h3{font-size:1.05rem;font-weight:700;color:var(--muted);margin-top:6px}
+p{margin:0}
+.eyebrow{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+header{display:grid;gap:8px}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--bg);padding:10px 0;border-bottom:2px solid var(--line)}
+.bar input{flex:1 1 220px;font:inherit;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--surface);color:var(--ink)}
+.bar button,.btn{font:inherit;font-weight:700;font-size:.9rem;padding:7px 12px;border-radius:999px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.bar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.9rem;color:var(--muted)}
+section{display:grid;gap:10px}
+.group{display:grid;gap:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.card{display:grid;gap:6px;align-content:start;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px}
+.card a.t{font-weight:700;color:var(--accent);text-decoration:none;font-size:1.02rem}
+.card a.t:hover{text-decoration:underline}
+.card p{color:var(--muted);font-size:.9rem}
+.card .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.card .url{font-size:.75rem;color:var(--muted);word-break:break-all}
+.tag{font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.tag.stu{background:var(--stu-soft);color:var(--stu)}
+.tag.day{background:var(--day-soft);color:var(--day)}
+.tag.tch{background:var(--tch-soft);color:var(--tch)}
+.tag.cls{background:var(--accent-soft);color:var(--accent)}
+.copy{font:inherit;font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;margin-left:auto}
+.note{background:var(--accent-soft);border:2px solid var(--accent);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.mine form{display:flex;flex-wrap:wrap;gap:8px}
+.mine input{font:inherit;padding:7px 10px;border-radius:10px;border:2px solid var(--line);background:var(--surface);color:var(--ink);flex:1 1 200px}
+.sugg{display:flex;flex-wrap:wrap;gap:6px}
+.sugg button{font:inherit;font-size:.8rem;padding:3px 10px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.del{font:inherit;font-size:.75rem;border:none;background:none;color:var(--tch);cursor:pointer;margin-left:auto}
+.empty{color:var(--muted);font-size:.9rem}
+footer{font-size:.85rem;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Teacher only · not linked anywhere</span>
+    <h1>Mr. Brown's Teacher Panel</h1>
+    <p>Every page for Robotics, Pre-Engineering and Engineering in one place. Bookmark this page. Don't share its address with students.</p>
+    <div class="legend">
+      <span><span class="tag stu">Students</span> fine to give out</span>
+      <span><span class="tag day">Test day</span> give out only during the test</span>
+      <span><span class="tag tch">Teacher only</span> never give to students</span>
+    </div>
+  </header>
+
+  <div class="bar" role="search">
+    <input id="q" type="search" placeholder="Search pages (try: final, results, catapult)" aria-label="Search pages">
+    <button type="button" data-f="all" aria-pressed="true">All</button>
+    <button type="button" data-f="stu" aria-pressed="false">Students</button>
+    <button type="button" data-f="day" aria-pressed="false">Test day</button>
+    <button type="button" data-f="tch" aria-pressed="false">Teacher only</button>
+  </div>
+
+  <section class="mine" id="mine">
+    <h2>My private links</h2>
+    <p class="empty">Saved only in this browser on this computer. They are never uploaded or put on the website. Good for your score sheet, Apps Script, Classroom and Aeries.</p>
+    <div class="cards" id="mineList"></div>
+    <form id="mineForm">
+      <input id="mineName" placeholder="Name (e.g. Score sheet)" required>
+      <input id="mineUrl" type="url" placeholder="https://..." required>
+      <button class="btn" type="submit">Save link</button>
+    </form>
+    <div class="sugg" id="sugg" aria-label="Ideas for links to add"></div>
+  </section>
+
+  <div id="groups"></div>
+
+  <footer>Checked 2026-12-14. A page made later won't show here until it's added to this file. Artifact links open only when you are signed in to Claude.</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RB = 'https://stopper122.github.io/robotics/';
+  var PE = 'https://stopper122.github.io/pre-engineering/';
+  var CAD = 'https://classroom-cad.pages.dev/';
+  var ART = 'https://claude.ai/artifact/';
+
+  // who: stu = students, day = test day only, tch = teacher only
+  var SECTIONS = [
+    { h: 'Robotics', groups: [
+      { h: 'Student pages', items: [
+        ['Robotics Resources (home page)', RB, 'stu', 'The page students start from.'],
+        ['Robot Field Sim', RB + 'robot-field-sim-beta.html', 'stu', 'The sim students use. Teacher settings button needs your PIN: build class links, copy the score sheet script.'],
+        ['Robot Field Sim (old address)', RB + 'robot-field-sim.html', 'stu', 'Forwards to the sim above. Finals still run here.'],
+        ['IQ Build Lab', RB + 'iq-build-lab.html', 'stu', '3D VEX IQ building. "Choose robots" uses your PIN.'],
+        ['Controller Guide', RB + 'controller-guide.html', 'stu', 'How to program the controller with code blocks.'],
+        ['Controller Test', RB + 'controller-test.html', 'stu', 'Check a real controller connects.'],
+        ['Sumo Bot Starter Guide', RB + 'sumo-bot-guide.html', 'stu'],
+        ['Obstacle Course Leaderboard', RB + 'obstacle-course/', 'stu', 'Live times and grades.']
+      ]},
+      { h: 'Finals', items: [
+        ['Programming final practice', RB + 'robot-field-sim.html?final=practice', 'stu', 'Linked from the home page.'],
+        ['Gears final practice', RB + 'gears-practice.html', 'stu', 'Linked from the home page.'],
+        ['Programming final (graded)', RB + 'robot-field-sim.html?final=1', 'day', 'One try per computer. Your PIN resets it on the done screen.'],
+        ['Gears final (graded)', RB + 'gears-final.html', 'day', 'One try per computer. Your PIN resets it.'],
+        ['Programming final results', RB + 'programming-final-results.html', 'tch', 'Live tracker + paste RP- codes. Needs your sheet link and teacher key.'],
+        ['Gears final results', RB + 'gears-final-results.html', 'tch', 'Live tracker + paste RG- codes. Needs your sheet link and teacher key.']
+      ]},
+      { h: 'Teacher tools', items: [
+        ['Obstacle course scoring', RB + 'obstacle-course/teacher.html', 'tch', 'Sign in with your LabTrack instructor email.'],
+        ['Robotics site code (GitHub)', 'https://github.com/stopper122/robotics', 'tch', 'Merge pull requests here.']
+      ]}
+    ]},
+    { h: 'Pre-Engineering', groups: [
+      { h: 'Student pages', items: [
+        ['Pre-Engineering Resources (home page)', PE, 'stu'],
+        ['Slicing walkthrough (Creality Print)', PE + 'slicing-walkthrough.html', 'stu'],
+        ['3D print request (Google Form)', 'https://docs.google.com/forms/d/1QXsp70QdbV-KxMI0CM7E56ZYpOQkm4tSfAqWXAxJjK4/viewform', 'stu'],
+        ['Catapult launcher assembly', PE + 'catapult-assembly.html', 'stu'],
+        ['Catapult Build Lab (3D)', PE + 'catapult-build-lab.html', 'stu'],
+        ['Catapult Builder', PE + 'catapult-builder.html', 'stu'],
+        ['Catapult Launch Lab', PE + 'catapult-launch-lab.html', 'stu'],
+        ['Find your launch speed', PE + 'catapult-launch-speed.html', 'stu'],
+        ['Catapult Flight Calculator', PE + 'catapult-calculator.html', 'stu'],
+        ['Video Frame Stepper', PE + 'catapult-video.html', 'stu'],
+        ['EV Design & Test Lab', PE + 'ev-design-lab.html', 'stu'],
+        ['Multimeter Lab', PE + 'multimeter-lab.html', 'stu'],
+        ['Classroom CAD', CAD, 'stu'],
+        ['LabTrack Live (materials & tools checkout)', PE + 'lab-manager/', 'stu', 'Instructor sign-in is on this page too.']
+      ]},
+      { h: 'Finals', items: [
+        ['Final exam practice (gears + electricity)', PE + 'final-practice.html', 'stu'],
+        ['Circuit practical practice', PE + 'multimeter-lab.html?practice=1', 'stu'],
+        ['SolidWorks practical practice', CAD + '?practice=1', 'stu'],
+        ['Written final (gears + electricity)', PE + 'final-exam.html', 'day'],
+        ['Circuit practical (exam)', PE + 'multimeter-lab.html?exam=1', 'day'],
+        ['SolidWorks practical (exam)', CAD + '?final=1', 'day'],
+        ['Final exam results', PE + 'final-exam-results.html', 'tch'],
+        ['Final exam live progress', PE + 'final-live.html', 'tch']
+      ]},
+      { h: 'Teacher tools', items: [
+        ['Student Access Control', PE + 'access-control.html', 'tch', 'Turn student tools on or off on both sites (Robotics too).']
+      ]}
+    ]},
+    { h: 'Engineering', groups: [
+      { h: 'Student pages and finals', items: [
+        ['Engineering final exam page', PE + 'engineering/', 'stu'],
+        ['Final exam practice', PE + 'engineering/final-practice.html', 'stu'],
+        ['Multimeter Lab (Engineering copy)', PE + 'engineering/multimeter-lab.html', 'stu'],
+        ['Circuit practical practice', PE + 'engineering/multimeter-lab.html?practice=1', 'stu'],
+        ['SolidWorks practical practice', CAD + '?practice=1&course=eng', 'stu'],
+        ['Written final (gears + electricity)', PE + 'engineering/final-exam.html', 'day'],
+        ['Circuit practical (exam)', PE + 'engineering/multimeter-lab.html?exam=1', 'day'],
+        ['SolidWorks practical (exam)', CAD + '?final=1&course=eng', 'day'],
+        ['Engineering final exam results', PE + 'engineering/final-exam-results.html', 'tch'],
+        ['Engineering final live progress', PE + 'final-live.html?course=eng', 'tch']
+      ]}
+    ]},
+    { h: 'Claude artifacts and drafts', groups: [
+      { h: 'Open only when you are signed in to Claude', items: [
+        ['Castle Crasher simulator (VEXcode VR)', ART + 'SAPXNFg6Xv941bhEC7urTR', 'tch'],
+        ['Arduino Sim Controller wiring sheet', ART + 'UK9ARRByUCMJmwkzvUVyqM', 'tch'],
+        ['Gears practice final (printable draft + answer key)', ART + 'WC3mxqVYuPLYZCTPWt9Cxq', 'tch'],
+        ['Student walkthrough: problems by level', ART + '7govTSUK2K7wHNHj58dHe6', 'tch'],
+        ['Robot Field Sim: what we\'ve built', ART + 'VgvaGM7yERU42WcwUSVMRZ', 'tch'],
+        ['IQ Build Lab (artifact copy)', ART + 'WngLLWXSY1M1vkdnUKqnut', 'tch', 'Older copy. Students use the site version.'],
+        ['Robot Field Sim (artifact copy)', ART + 'QJDLG37hBV33dfAXwnWcyB', 'tch', 'Older copy. Students use the site version.'],
+        ['Robot Field Sim Test (artifact copy)', ART + 'LesnmEYjRyYR2FiafY6kpA', 'tch', 'Older copy. Students use the site version.']
+      ]}
+    ]}
+  ];
+
+  var WHO = { stu: 'Students', day: 'Test day', tch: 'Teacher only' };
+  var groupsEl = document.getElementById('groups');
+  var filter = 'all';
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function copyBtn(url) {
+    var b = el('button', 'copy', 'Copy link'); b.type = 'button';
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(url).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy link'; }, 1200); });
+    });
+    return b;
+  }
+  function card(it, cls) {
+    var c = el('div', 'card');
+    var a = el('a', 't', it[0]); a.href = it[1]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    var row = el('div', 'row');
+    row.appendChild(el('span', 'tag ' + it[2], WHO[it[2]]));
+    if (cls) row.appendChild(el('span', 'tag cls', cls));
+    row.appendChild(copyBtn(it[1]));
+    c.appendChild(a); c.appendChild(row);
+    if (it[3]) c.appendChild(el('p', '', it[3]));
+    c.appendChild(el('span', 'url', it[1].replace(/^https:\/\//, '')));
+    c.dataset.who = it[2];
+    c.dataset.text = (it[0] + ' ' + (it[3] || '') + ' ' + it[1] + ' ' + (cls || '')).toLowerCase();
+    return c;
+  }
+
+  SECTIONS.forEach(function (s) {
+    var sec = el('section'); sec.appendChild(el('h2', '', s.h));
+    s.groups.forEach(function (g) {
+      var gr = el('div', 'group'); gr.appendChild(el('h3', '', g.h));
+      var cards = el('div', 'cards');
+      g.items.forEach(function (it) { cards.appendChild(card(it)); });
+      gr.appendChild(cards); sec.appendChild(gr);
+    });
+    groupsEl.appendChild(sec);
+  });
+
+  // Search + who filter
+  var q = document.getElementById('q');
+  function apply() {
+    var term = q.value.trim().toLowerCase();
+    groupsEl.querySelectorAll('.card').forEach(function (c) {
+      c.hidden = !((filter === 'all' || c.dataset.who === filter) && (!term || c.dataset.text.indexOf(term) >= 0));
+    });
+    groupsEl.querySelectorAll('.group').forEach(function (g) { g.hidden = !g.querySelector('.card:not([hidden])'); });
+    groupsEl.querySelectorAll('section').forEach(function (s) { s.hidden = !s.querySelector('.group:not([hidden])'); });
+  }
+  q.addEventListener('input', apply);
+  document.querySelectorAll('.bar [data-f]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      filter = b.dataset.f;
+      document.querySelectorAll('.bar [data-f]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      apply();
+    });
+  });
+
+  // My private links: this browser only (localStorage), never sent anywhere
+  var KEY = 'teacherPanel.myLinks';
+  var list = document.getElementById('mineList');
+  function load() { try { var v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
+  function draw() {
+    list.textContent = '';
+    var links = load();
+    if (!links.length) list.appendChild(el('p', 'empty', 'No private links yet. Add one below.'));
+    links.forEach(function (l, i) {
+      var c = el('div', 'card');
+      var a = el('a', 't', l.name); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      var row = el('div', 'row'); row.appendChild(el('span', 'tag tch', 'Private'));
+      var d = el('button', 'del', 'Remove'); d.type = 'button';
+      d.addEventListener('click', function () { var v = load(); v.splice(i, 1); save(v); draw(); });
+      row.appendChild(copyBtn(l.url)); row.appendChild(d);
+      c.appendChild(a); c.appendChild(row); c.appendChild(el('span', 'url', l.url.replace(/^https?:\/\//, '')));
+      list.appendChild(c);
+    });
+  }
+  document.getElementById('mineForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = document.getElementById('mineName'), url = document.getElementById('mineUrl');
+    if (!/^https?:\/\//i.test(url.value.trim())) { url.focus(); return; }
+    var v = load(); v.push({ name: name.value.trim(), url: url.value.trim() }); save(v);
+    name.value = ''; url.value = ''; draw();
+  });
+  var sugg = document.getElementById('sugg');
+  ['Robotics score sheet', 'Score sheet Apps Script', 'Google Classroom', 'Aeries gradebook', 'Firebase console (LabTrack)', 'Claude project'].forEach(function (s) {
+    var b = el('button', '', '+ ' + s); b.type = 'button';
+    b.addEventListener('click', function () { document.getElementById('mineName').value = s; document.getElementById('mineUrl').focus(); });
+    sugg.appendChild(b);
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
