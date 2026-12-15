@@ -25,12 +25,33 @@
       return `<span title="${i + 1}: ${ok ? 'right' : 'not right'}" style="display:inline-block;padding:1px 6px;margin:1px;border-radius:9px;font-size:.78rem;font-weight:700;background:${ok ? '#c8ecd4' : '#fbdcc8'};color:#15192a">${i + 1}·${esc(t)}</span>`;
     }).join('');
   }
+  // names can be "First Last" or "Last, First"
+  function nameParts(n) {
+    n = String(n || '').trim();
+    if (n.includes(',')) { const [l, f] = n.split(','); return { first: f.trim(), last: l.trim() }; }
+    const w = n.split(/\s+/); return { first: w[0] || '', last: w.length > 1 ? w[w.length - 1] : '' };
+  }
+  // how far along: done = all the way, then by number of answers so far
+  const answered = r => String(r.sofar || '').split(/\s+/).filter(Boolean).length;
+  const cmpTxt = (x, y) => String(x).localeCompare(String(y), undefined, { sensitivity: 'base' });
+  const byFirst = (a, b) => { const x = nameParts(a.name), y = nameParts(b.name); return cmpTxt(x.first, y.first) || cmpTxt(x.last, y.last); };
+  const byLast = (a, b) => { const x = nameParts(a.name), y = nameParts(b.name); return cmpTxt(x.last, y.last) || cmpTxt(x.first, y.first); };
+  const progress = (a, b) => (a.status === 'Done') - (b.status === 'Done') || answered(a) - answered(b);
+  const SORTS = {
+    working: (a, b) => (a.status === 'Done') - (b.status === 'Done') || cmpTxt(a.period, b.period) || cmpTxt(a.name, b.name),
+    first: byFirst,
+    last: byLast,
+    least: (a, b) => progress(a, b) || byLast(a, b),
+    most: (a, b) => progress(b, a) || byLast(a, b),
+  };
   function render() {
     if (!mount) return;
     const key = ld('rfs.tkey', '');
     const per = (document.getElementById('livePer') || {}).value || '', today = (document.getElementById('liveToday') || { checked: true }).checked;
     let rows = ROWS.filter(r => r.exam === EXAM && (!per || String(r.period) === per) && (!today || (r.start || r.updated) && sameDay(new Date(r.start || r.updated), new Date())));
-    rows.sort((a, b) => (a.status === 'Done') - (b.status === 'Done') || String(a.period).localeCompare(String(b.period)) || String(a.name).localeCompare(String(b.name)));
+    const by = (document.getElementById('liveSort') || {}).value || 'working';
+    sv('rfs.livesort', by);
+    rows.sort(SORTS[by] || SORTS.working);
     const working = rows.filter(r => r.status !== 'Done').length;
     const periods = [...new Set(ROWS.filter(r => r.exam === EXAM).map(r => String(r.period)).filter(Boolean))].sort();
     const head = document.getElementById('liveHead');
@@ -74,12 +95,17 @@
     <p class="muted small">Each student's row updates after every ${EXAM === 'Gears' ? 'question' : 'task and check'} (it reads your score sheet's Finals tab every 10 seconds). Green = done, with the grade. Each colored bubble is one ${EXAM === 'Gears' ? 'question' : 'task'}: its level and ✓ right or ✗ not right.</p>
     <div class="btns"><label class="small" style="display:flex;gap:6px;align-items:center">Teacher key <input id="liveKey" type="password" autocomplete="off" placeholder="Settings tab, cell B3" style="font:inherit;padding:6px 8px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:180px"></label>
       <select id="livePer" style="font:inherit;padding:6px 8px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><option value="">All periods</option></select>
+      <label class="small" style="display:flex;gap:6px;align-items:center">Sort by <select id="liveSort" style="font:inherit;padding:6px 8px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
+        <option value="working">Still working first</option><option value="first">First name</option><option value="last">Last name</option>
+        <option value="least">Progress: least first</option><option value="most">Progress: most first</option></select></label>
       <label class="small" style="display:flex;gap:6px;align-items:center"><input id="liveToday" type="checkbox" checked> Today only</label>
       <button type="button" class="secondary" id="liveNow">Refresh now</button></div>
     <p class="small" id="liveHead"></p><p class="small bad" id="liveErr"></p>
     <div class="tablewrap"><table><thead><tr><th>Name</th><th>Period</th><th>Status</th><th>Progress</th><th>Grade</th><th>Time</th></tr></thead><tbody id="liveRows"></tbody></table></div>`;
     const k = document.getElementById('liveKey'); k.value = ld('rfs.tkey', '');
     k.addEventListener('change', () => { sv('rfs.tkey', k.value.trim()); poll(); });
+    const so = document.getElementById('liveSort'); so.value = SORTS[ld('rfs.livesort', 'working')] ? ld('rfs.livesort', 'working') : 'working';
+    so.addEventListener('change', render);
     document.getElementById('livePer').addEventListener('change', render);
     document.getElementById('liveToday').addEventListener('change', render);
     document.getElementById('liveNow').onclick = poll;
