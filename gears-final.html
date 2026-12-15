@@ -113,15 +113,17 @@ body{padding-bottom:90px}
 <script src="robotics-gears/core.js?v=1"></script>
 <script src="robotics-gears/calc.js?v=1"></script>
 <script src="robotics-gears/final-code.js?v=1"></script>
-<script src="final-send.js?v=1"></script>
+<script src="final-send.js?v=2"></script>
 <script>
 (function(){
 /* Robotics GEARS FINAL (graded). Not linked from the resources page: give students the link on test day.
    Adaptive (Jason 2026-12-12): one question at a time, a level harder after a right answer and a level easier after a
    wrong one, until the 0-4 level is clear (GFINAL.finished). No answers are shown. At the end the student gets an RG- code;
-   read codes on gears-final-results.html. One attempt per computer; the Robot Field Sim teacher PIN starts a computer over.
+   read codes on gears-final-results.html. One attempt per computer, and (with the score sheet) one per student; the Robot Field Sim teacher PIN starts a computer over.
    Questions come from the practice bank (robotics-gears/bank.js); most get new numbers every time. */
-const STORE = 'robotics-gears-final-v1', ATT = 'robotics-gears-final-attempts';
+const STORE = 'robotics-gears-final-v1', ATT = 'robotics-gears-final-attempts', OKK = 'robotics-gears-final-teacher-ok';
+const teacherOk = () => Date.now() - (+ld0(OKK) || 0) < 30 * 60000;   // the teacher PIN lets one student start in the next 30 minutes
+function ld0(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return 0; } }
 // Same PIN as the Robot Field Sim's Teacher settings. Only its hash is here (never write the PIN itself).
 const TEACHER_PIN_HASH = "a246d812cf598a1bd7998b4bb1f6f37ab51d3222436d04686d9fc221eee61602";
 const app = document.getElementById('app');
@@ -188,17 +190,41 @@ function renderStart(){
     <p class="err" id="fErr"></p>
     <div><button id="fStart">Start the test</button></div>
   </section>`;
-  document.getElementById('fStart').onclick = () => {
+  document.getElementById('fStart').onclick = async () => {
     const last = document.getElementById('fLast').value.trim(), first = document.getElementById('fFirst').value.trim(), per = +document.getElementById('fPer').value;
     if (!last || !first) return document.getElementById('fErr').textContent = 'Type your last and first name.';
     if (!per) return document.getElementById('fErr').textContent = 'Choose your class period.';
     const studentId = document.getElementById('fSid').value.replace(/\s+/g, '').slice(0, 20);
     if (!studentId) return document.getElementById('fErr').textContent = 'Type your student ID.';
+    const name = `${last}, ${first}`.slice(0, 40);
+    // one try per student on any computer (Jason 2026-12-15): ask the score sheet first, unless the teacher PIN just allowed it
+    if (!teacherOk() && window.FSEND && FSEND.check) {
+      const b = document.getElementById('fStart'); b.disabled = true; b.textContent = 'Checking…'; document.getElementById('fErr').textContent = '';
+      const c = await FSEND.check('Gears', name, studentId);
+      if (c && c.taken) return renderBlocked();
+    }
+    try { localStorage.removeItem(OKK); } catch(e){}
     const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
-    X = { name: `${last}, ${first}`.slice(0, 40), period: per, studentId, start: Date.now(), attempt: att, leaves: 0, resp: [], calc: [], done: false };
+    X = { name, period: per, studentId, start: Date.now(), attempt: att, leaves: 0, resp: [], calc: [], done: false };
     X.sid = 'g' + X.start.toString(36) + Math.random().toString(36).slice(2, 8);
     newQ(); report(); render(); scrollTo(0, 0);
   };
+}
+// the Teacher box: a PIN field and one button. Only the Robot Field Sim teacher PIN works.
+const teacherBox = label => `<section class="panel"><details><summary class="muted small">Teacher</summary>
+    <div class="btnrow" style="margin-top:10px;align-items:center"><input id="fPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:150px"><button class="secondary" id="fReset">${label}</button><span class="err" id="fPinErr"></span></div></details></section>`;
+async function pinOk(){
+  let good = false; try { good = (await pinHash(document.getElementById('fPin').value.trim())) === TEACHER_PIN_HASH; } catch(e){ good = false; }
+  if (!good) document.getElementById('fPinErr').textContent = "That PIN isn't right.";
+  return good;
+}
+// this student already has a Gears Final in the score sheet (another computer, another browser, or cleared data)
+function renderBlocked(){
+  app.innerHTML = `
+  <header style="display:grid;gap:8px"><span class="eyebrow">Robotics</span><h1>You already started this test</h1></header>
+  <section class="panel"><p>You can only take the Gears Final one time.</p><p><b>Raise your hand.</b> Mr. Brown will help you.</p></section>
+  ${teacherBox('Let this student start')}`;
+  document.getElementById('fReset').onclick = async () => { if (!(await pinOk())) return; sv(OKK, Date.now()); X = null; render(); };
 }
 function renderQ(){
   const it = BYID[X.cur.id], Q = FX.render(it, X.cur.seed), c = X.cur, n = X.resp.length + 1;
@@ -236,14 +262,12 @@ function renderDone(){
     <div class="code" id="fCode">${X.code}</div>
     <div><button id="fCopy">Copy the code</button></div>
   </section>
-  <section class="panel"><details><summary class="muted small">Teacher only: start over on this computer</summary>
-    <div class="btnrow" style="margin-top:10px;align-items:center"><input id="fPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:150px"><button class="secondary" id="fReset">Start over</button><span class="err" id="fPinErr"></span></div></details></section>`;
+  ${teacherBox('Start over on this computer')}`;
   if (window.FSEND) { if (!FSEND.sent(X.sid)) report(); FSEND.watch(document.getElementById('fSent'), X.sid); }
   document.getElementById('fCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(X.code).then(() => { document.getElementById('fCopy').textContent = '✓ Copied'; }, () => {}); };
   document.getElementById('fReset').onclick = async () => {
-    let good = false; try { good = (await pinHash(document.getElementById('fPin').value.trim())) === TEACHER_PIN_HASH; } catch(e){ good = false; }
-    if (!good) return document.getElementById('fPinErr').textContent = "That PIN isn't right.";
-    try { localStorage.removeItem(STORE); } catch(e){} X = null; render();
+    if (!(await pinOk())) return;
+    try { localStorage.removeItem(STORE); } catch(e){} sv(OKK, Date.now()); X = null; render();   // the PIN also lets the next student past the one-try check
   };
 }
 document.addEventListener('visibilitychange', () => { if (X && !X.done && document.hidden) { X.leaves = (X.leaves || 0) + 1; save(); } });
