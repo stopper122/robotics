@@ -84,4 +84,10 @@ test('existing LabTrack rules still work the same', async () => {
   await assertSucceeds(setDoc(doc(teacher, 'artifacts/brown-preengineering/public/data/inventory/x'), { name: 'y' }));
   await assertFails(getDoc(doc(student, 'teachers/T1')));
 });
+test('finals live progress rules still work', async () => {
+  const p = { uid: 'S1', course: 'pe', exam: 'written', name: 'A', period: '3', start: 1, day: 'd', attempt: 1, status: 's', step: 'x', done: 0, total: 1, right: 0, est: 0, score: 0, code: '', leaves: 0, detail: '', page: 'p', updatedAt: 1, seq: 1 };
+  await assertSucceeds(setDoc(doc(student, 'artifacts/brown-preengineering/public/data/examprogress/S1_written_1'), p));
+  await assertFails(getDoc(doc(student, 'artifacts/brown-preengineering/public/data/examprogress/S1_written_1')));
+  await assertSucceeds(getDoc(doc(teacher, 'artifacts/brown-preengineering/public/data/examprogress/S1_written_1')));
+});
 test.after(async () => { await env.cleanup(); });
