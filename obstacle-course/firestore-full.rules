@@ -1,3 +1,6 @@
+// ONE Firestore rules file for the whole pre-englabtrack project. Publishing rules REPLACES all of them,
+// so this file holds every app's rules: LabTrack + access switch, Pre-Engineering finals live progress
+// (examprogress), and the Robotics obstacle course (oc_...). If another app needs a rule, add it here too.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -33,6 +36,22 @@ service cloud.firestore {
         && request.resource.data.requestTimestamp is string
         && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 100);
       allow update, delete: if teacher();
+    }
+    // Final exam live progress (final-live.html). Each student's browser writes only its own records;
+    // only a LabTrack teacher can read them.
+    match /artifacts/brown-preengineering/public/data/examprogress/{id} {
+      function okProgress() {
+        let d = request.resource.data;
+        return d.uid == request.auth.uid
+          && d.keys().hasOnly(['uid','course','exam','name','period','start','day','attempt','status','step','done','total','right','est','score','code','leaves','detail','page','updatedAt','seq'])
+          && d.name is string && d.name.size() <= 60
+          && d.code is string && d.code.size() <= 600
+          && d.detail is string && d.detail.size() <= 300
+          && d.step is string && d.step.size() <= 120;
+      }
+      allow get, list, delete: if teacher();
+      allow create: if signedIn() && id.matches(request.auth.uid + '_[a-z]+_[0-9]+') && okProgress();
+      allow update: if signedIn() && resource.data.uid == request.auth.uid && okProgress();
     }
       // ===== Obstacle course scoring (robotics site) — START =====
     // Paste this whole block into the existing Firestore rules, just above the last two "}" lines.
