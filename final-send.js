@@ -4,7 +4,9 @@
    Every update waits in this browser until the sheet says it got it, so a dropped connection loses nothing.
    The turn-in code is still shown as a backup. Nothing about students is stored on the website itself.
    FSEND.update(row)  row: {id, exam, name, period, studentId, status: 'Working'|'Done', now, sofar, grade, exact, start, minutes, leaves, attempt, result}
-   FSEND.watch(el, id)  shows "sent" / "sending" for a finished final in el */
+   FSEND.watch(el, id)  shows "sent" / "sending" for a finished final in el
+   FSEND.check(exam, name, studentId)  asks the sheet if this student already started this final (on any computer).
+     Resolves {taken, status} or null when it can't tell (no sheet link, offline, or an older sheet script). */
 (function (G) {
   'use strict';
   const QK = 'finals-send-queue', SK = 'finals-sent';
@@ -51,6 +53,19 @@
     flush();
   }
   const sent = id => ld(SK, []).includes(id);
+  // one try per student, not just per computer (Jason 2026-12-15): the sheet already has a row for every final started
+  async function check(exam, name, studentId) {
+    const url = fsUrl();
+    if (!url) return null;
+    try {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const t = setTimeout(() => ctl && ctl.abort(), 8000);
+      const r = await fetch(url, { method: 'POST', body: JSON.stringify({ action: 'final-check', exam, name, studentId }), signal: ctl ? ctl.signal : undefined });
+      clearTimeout(t);
+      const j = await r.json();
+      return j && j.ok && typeof j.taken === 'boolean' ? { taken: j.taken, status: String(j.status || '') } : null;
+    } catch (e) { return null; }
+  }
   function watch(el, id) {
     if (!el) return;
     if (!fsUrl()) { el.hidden = true; return; }
@@ -67,5 +82,5 @@
     tick();
   }
   setTimeout(flush, 1500);   // anything left from before
-  G.FSEND = { update, watch, sheetUrl: fsUrl, flush, sent };
+  G.FSEND = { update, watch, sheetUrl: fsUrl, flush, sent, check };
 })(typeof window !== 'undefined' ? window : globalThis);

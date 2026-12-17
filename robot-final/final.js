@@ -13,9 +13,9 @@
   if (!Q.has('final') || !window.RFINAL) return;
   const PRACTICE = Q.get('final') === 'practice' || Q.has('practice');
   const R = window.RFINAL;
-  const XLOCK = true;       // graded final: one attempt per computer. Only the teacher settings PIN starts it over (2026-12-12, before the real final).
+  const XLOCK = true;       // graded final: one attempt per computer, and (with the score sheet) one per student. Only the teacher settings PIN starts it over (2026-12-12, 2026-12-15).
   const XCHECKS = 3;        // checks per task in the graded final. Practice: unlimited.
-  const KEY = PRACTICE ? 'rfs-final-practice-v2' : 'rfs-final-v2', ATT = 'rfs-final-attempts';
+  const KEY = PRACTICE ? 'rfs-final-practice-v2' : 'rfs-final-v2', ATT = 'rfs-final-attempts', OKK = 'rfs-final-teacher-ok';
   const PFX = PRACTICE ? 'pfin' : 'fin';
   const $ = id => document.getElementById(id);
   const ld = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -437,22 +437,49 @@
       <p class="err" id="fErr"></p>
       <div><button class="btn go" type="button" id="fStart" style="font-size:16px;padding:10px 18px">Start the final</button></div>
       <p style="font-size:12.5px;color:var(--muted)">Want to warm up first? Use the <a href="?final=practice">practice version</a>.</p>`);
-    $('fStart').onclick = () => {
+    $('fStart').onclick = async () => {
       const last = $('fLast').value.trim(), first = $('fFirst').value.trim(), per = +$('fPer').value;
       if (!last || !first) return $('fErr').textContent = 'Type your last and first name.';
       if (!per) return $('fErr').textContent = 'Choose your class period.';
       const studentId = $('fSid').value.replace(/\s+/g, '').slice(0, 20);
       if (!studentId) return $('fErr').textContent = 'Type your student ID.';
-      const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
-      const name = `${last}, ${first}`.slice(0, 40), start = Date.now();
-      X = { name, period: per, studentId, start, attempt: att, leaves: 0, seed: name + '|' + start, tasks: [], done: false, sid: 'p' + start.toString(36) + Math.random().toString(36).slice(2, 8) };
-      save();
-      // a fresh robot and a fresh program for the final, even if someone used this computer before
-      delete LEVEL_PROGS[TASK_ID]; LS.set('rfs.levelprogs', LEVEL_PROGS);
-      overlay('');
-      loadXml(STARTER); sensorBot(); startTask();
-      log('The final has started. Your robot is the Sensor bot (Devices shows its parts). Good luck!');
+      const name = `${last}, ${first}`.slice(0, 40);
+      // one try per student on any computer (Jason 2026-12-15): ask the score sheet first, unless the teacher PIN just allowed it
+      if (!teacherOk() && window.FSEND && FSEND.check) {
+        $('fStart').disabled = true; $('fStart').textContent = 'Checking…'; $('fErr').textContent = '';
+        const c = await FSEND.check('Programming', name, studentId);
+        if (c && c.taken) return blockedScreen();
+      }
+      begin(name, per, studentId);
     };
+  }
+  function begin(name, per, studentId) {
+    try { localStorage.removeItem(OKK); } catch (e) {}
+    const att = (ld(ATT, 0) || 0) + 1; sv(ATT, att);
+    const start = Date.now();
+    X = { name, period: per, studentId, start, attempt: att, leaves: 0, seed: name + '|' + start, tasks: [], done: false, sid: 'p' + start.toString(36) + Math.random().toString(36).slice(2, 8) };
+    save();
+    // a fresh robot and a fresh program for the final, even if someone used this computer before
+    delete LEVEL_PROGS[TASK_ID]; LS.set('rfs.levelprogs', LEVEL_PROGS);
+    overlay('');
+    loadXml(STARTER); sensorBot(); startTask();
+    log('The final has started. Your robot is the Sensor bot (Devices shows its parts). Good luck!');
+  }
+  const teacherOk = () => Date.now() - (+ld(OKK, 0) || 0) < 30 * 60000;   // the PIN lets one student start in the next 30 minutes
+  // the Teacher box: a PIN field and one button. Only the Teacher settings PIN works (only its hash is in the page).
+  const teacherBox = label => `<details><summary style="font-size:12.5px;color:var(--muted);cursor:pointer">Teacher</summary><div class="row" style="margin-top:8px"><input id="fPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:130px"><button class="btn" type="button" id="fReset">${label}</button><span class="err" id="fPinErr"></span></div></details>`;
+  async function pinOk() {
+    let good = false; try { good = (await pinHash($('fPin').value.trim())) === TEACHER_PIN_HASH; } catch (e) { good = false; }
+    if (!good) $('fPinErr').textContent = "That PIN isn't right.";
+    return good;
+  }
+  // this student already has a final in the score sheet (another computer, another browser, or cleared data)
+  function blockedScreen() {
+    overlay(`<h2 style="font-family:var(--display);font-size:26px;margin:0">You already started this final</h2>
+      <p>You can only take the final one time.</p>
+      <p><b>Raise your hand.</b> Mr. Brown will help you.</p>
+      ${teacherBox('Let this student start')}`);
+    $('fReset').onclick = async () => { if (!(await pinOk())) return; sv(OKK, Date.now()); X = null; startScreen(); };
   }
   function doneScreen() {
     const sc = Math.round(R.score(doneTasks()));   // whole number for students; the teacher page shows the exact estimate too
@@ -463,15 +490,12 @@
       <p id="fSent" hidden></p>
       <div class="code" id="fCode">${X.code}</div>
       <div><button class="btn primary" type="button" id="fCopy">Copy the code</button></div>
-      <details><summary style="font-size:12.5px;color:var(--muted);cursor:pointer">${XLOCK ? 'Teacher only: start over on this computer' : 'Start a new attempt (testing mode)'}</summary><div class="row" style="margin-top:8px">${XLOCK ? '<input id="fPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:130px">' : ''}<button class="btn" type="button" id="fReset">Start over</button><span class="err" id="fPinErr"></span></div></details>`);
+      ${XLOCK ? teacherBox('Start over on this computer') : '<div class="row"><button class="btn" type="button" id="fReset">Start a new attempt (testing mode)</button></div>'}`);
     if (window.FSEND) { if (!FSEND.sent(X.sid)) report(); FSEND.watch($('fSent'), X.sid); }
     $('fCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(X.code).then(() => { $('fCopy').textContent = '✓ Copied'; }, () => {}); };
     $('fReset').onclick = async () => {
-      if (XLOCK) {   // the same PIN as Teacher settings (only its hash is in the page)
-        let good = false; try { good = (await pinHash($('fPin').value.trim())) === TEACHER_PIN_HASH; } catch (e) { good = false; }
-        if (!good) { $('fPinErr').textContent = "That PIN isn't right."; return; }
-      }
-      try { localStorage.removeItem(KEY); } catch (e) {} X = null; startScreen();
+      if (XLOCK && !(await pinOk())) return;
+      try { localStorage.removeItem(KEY); } catch (e) {} sv(OKK, Date.now()); X = null; startScreen();   // the PIN also lets this student past the one-try check
     };
   }
   document.addEventListener('visibilitychange', () => { if (!PRACTICE && X && !X.done && document.hidden) { X.leaves = (X.leaves || 0) + 1; save(); } });
